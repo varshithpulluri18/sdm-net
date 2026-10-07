@@ -1,3 +1,6 @@
+# DESIGN DECISIONS (proposed freeze 2026-10-07, pending PI sign-off): entangler = cz (a priori; CNOT is a
+# predefined sensitivity analysis), re-center rho_osc only, disjoint cal/adapt/test pools, A8 = frozen random
+# quantum feature map + trained linear head, n_cal scaled to ~1/6 of the target session.
 # Main BCI IV-2a sweep (protocol P2 for every ablation, P3 for the ones listed in p3_ablations).
 # Hyper-parameters in `train` are placeholders until chosen by P1 on session 1 of subjects 1-3, then FROZEN.
 name: bciciv2a_main
@@ -9,6 +12,7 @@ ablations: [A0_flag, A1_osc_strict, A2_osc_envz, A3_osc_spikez, A4_spk, A5_real_
 protocols: [P2]
 p3_ablations: [A0_flag, A9_recenter_diag, A10_recenter_full]   # source = no adaptation / re-centering only
 train:
+  entangler: cz
   epochs: 300
   patience: 30
   bs: 32

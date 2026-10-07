@@ -2,7 +2,19 @@
 
 Base: the professor's `SDM-Net_code (1) (1).zip` (the copy with `tests/synthetic_demo.py`), committed unchanged as the first git commit. Everything below is on top of it.
 
-## Decisions needed from the PI before the experiment configuration is frozen
+## Proposed freeze (7 Oct) — needs PI sign-off before P1
+
+| # | Decision | Proposed | Where |
+|---|---|---|---|
+| 1 | Entangler | **CZ ring, chosen a priori** (not selected on P1 accuracy, which would add a degree of freedom tuned on results). CNOT, the manuscript's choice, becomes a predefined sensitivity analysis: A0/A1/A2/A6, 9 subjects, 3 seeds. | `entangler: cz` in all real-data configs; `configs/bciciv2a_entangler_sensitivity.yaml`. Library default stays `cnot` = manuscript. |
+| 2 | Re-centering | ρ_osc only; ρ_spk not re-centered; geometry-aware re-centering of the learned state left to future work | as implemented |
+| 3 | Target session | Disjoint calibration / adaptation (20 per class, nested) / test pools; P2 on all non-calibration trials | as implemented |
+| 4 | A8 | "Random quantum feature (reservoir) control": frozen random circuit + trained 64→K linear head | as implemented |
+| 5 | Calibration size | About 1/6 of the target session: **BCI IV-2a 48/288; OpenBMI 32/200** (16 per class → 32 cal / 40 adapt / 128 P3-test / 168 P2-test) | `configs/openbmi.yaml` |
+
+Rule after sign-off: these do not change because of downstream accuracy, only if subject-1 validation exposes an implementation problem. Item 7 below (SNN firing rate) is **not** a design decision; it is P1 hyper-parameter tuning and remains open.
+
+## Background on each decision
 
 1. **Entangler: CNOT ring (manuscript) vs CZ ring.**
    Prop. 2 concerns the *input* state and is unaffected. The issue is the readout at initialization. The trainable rotations start near the identity, but the CNOT ring is a fixed non-trivial permutation. After a layer or two, the measured "hemisphere" qubit equals hemisphere XOR electrode-pair bits, so the initial classifier scrambles a signal that is already useful.

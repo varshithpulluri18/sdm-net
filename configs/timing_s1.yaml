@@ -1,3 +1,6 @@
+# DESIGN DECISIONS (proposed freeze 2026-10-07, pending PI sign-off): entangler = cz (a priori; CNOT is a
+# predefined sensitivity analysis), re-center rho_osc only, disjoint cal/adapt/test pools, A8 = frozen random
+# quantum feature map + trained linear head, n_cal scaled to ~1/6 of the target session.
 # Short timing/health run on real data BEFORE choosing epochs/patience/batch for P1.
 # Look at: sec_per_epoch, gpu_peak_mem_MB, src_silent_trial_fraction, spike_rate_mean, best_val, epochs_run.
 name: timing_s1
@@ -8,6 +11,7 @@ ablations: [A0_flag, A2_osc_envz]
 protocols: [P2]
 out: results/timing_s1.jsonl
 train:
+  entangler: cz
   epochs: 20
   patience: 5
   decim: 2

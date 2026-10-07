@@ -1,0 +1,18 @@
+# PREDEFINED sensitivity analysis (fixed before any real-data result): the manuscript's CNOT ring on a subset.
+# Compare with the same rows of bciciv2a_main (entangler = cz). Reported in the Supplement, never used to pick.
+name: bciciv2a_entangler_cnot
+dataset: bciciv2a
+subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+seeds: [0, 1, 2]
+ablations: [A0_flag, A1_osc_strict, A2_osc_envz, A6_no_reupload]
+protocols: [P2]
+train:
+  entangler: cnot
+  epochs: 300
+  patience: 30
+  bs: 32
+  decim: 2
+  n_cal: 48
+  k_max: 20
+  cache_dir: cache
+  save_dir: results/bciciv2a_cnot_models
