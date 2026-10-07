@@ -48,6 +48,15 @@ def ring_perm(n):
     return perm
 
 
+def cz_ring_phase(n):
+    """Diagonal of CZ(0,1) CZ(1,2) ... CZ(n-1,0): (-1)^(sum_q b_q b_{q+1}). Diagonal in the computational
+    basis, so it never changes measured populations by itself (unlike the CNOT ring)."""
+    idx = torch.arange(2 ** n)
+    bits = (idx[:, None] >> (n - 1 - torch.arange(n))) & 1
+    par = sum(bits[:, q] * bits[:, (q + 1) % n] for q in range(n)) % 2
+    return (1 - 2 * par).to(torch.float32)
+
+
 def probs(rho, readout, n):
     """Computational-basis probabilities of the readout qubits (Eq. readout)."""
     p = torch.diagonal(rho, dim1=1, dim2=2).real.reshape([rho.shape[0]] + [2] * n)
@@ -57,25 +66,55 @@ def probs(rho, readout, n):
 
 class SDMCircuit(nn.Module):
     """U(theta, z) = prod_l [ E * (x)_q RY(theta_lq1) RZ(theta_lq2) * (x)_q RX(w_lq . z + c_lq) ]  (Eq. circuit).
-    reupload=False gives the isospectral control of Lemma 2 (z is ignored)."""
+    reupload=False gives the isospectral control of Lemma 2 (z is ignored).
+    readout: measured qubits; K = 2 ** len(readout) outcomes, outcome k <-> class k.
+    entangler='cnot' (manuscript) or 'cz' (option, see CHANGES.md: CNOT scrambles the readout qubits'
+    meaning at near-identity initialisation; CZ does not).
+    random_fixed=True is ablation A8 (reservoir style): circuit angles drawn at random and FROZEN, all n
+    qubits measured, and a trained linear layer maps the 2**n basis probabilities to K logits."""
 
-    def __init__(self, n=6, L=3, m=4, readout=(1, 2), reupload=True):
+    def __init__(self, n=6, L=3, m=4, readout=(1, 2), reupload=True, random_fixed=False, seed=0,
+                 entangler="cnot"):
         super().__init__()
+        assert entangler in ("cnot", "cz")
+        self.entangler = entangler
+        self.register_buffer("czphase", cz_ring_phase(n))
         self.n, self.L, self.readout, self.reupload = n, L, tuple(readout), reupload
-        self.theta = nn.Parameter(0.01 * torch.randn(L, n, 2))     # near-identity initialization
-        self.W = nn.Parameter(0.1 * torch.randn(L, n, m))
-        self.c = nn.Parameter(torch.zeros(L, n))
-        self.log_tau = nn.Parameter(torch.tensor(math.log(10.0)))
-        self.register_buffer("inv", torch.argsort(ring_perm(n)))
+        self.random_fixed = random_fixed
         self.K = 2 ** len(self.readout)
+        self.register_buffer("inv", torch.argsort(ring_perm(n)))
+        if random_fixed:
+            g = torch.Generator().manual_seed(20_000 + seed)
+            self.theta = nn.Parameter(2 * math.pi * torch.rand(L, n, 2, generator=g), requires_grad=False)
+            self.W = nn.Parameter(torch.randn(L, n, m, generator=g), requires_grad=False)
+            self.c = nn.Parameter(2 * math.pi * torch.rand(L, n, generator=g), requires_grad=False)
+            self.log_tau = nn.Parameter(torch.zeros(()), requires_grad=False)
+            self.head = nn.Linear(2 ** n, self.K)
+        else:
+            self.theta = nn.Parameter(0.01 * torch.randn(L, n, 2))     # near-identity initialization
+            self.W = nn.Parameter(0.1 * torch.randn(L, n, m))
+            self.c = nn.Parameter(torch.zeros(L, n))
+            self.log_tau = nn.Parameter(torch.tensor(math.log(10.0)))
+            self.head = None
 
-    def forward(self, rho, z):
+    def evolve(self, rho, z):
         B = rho.shape[0]
         for l in range(self.L):
             ang = z @ self.W[l].T + self.c[l] if self.reupload else self.c[l].expand(B, -1)
             for q in range(self.n):
                 U = ry(self.theta[l, q, 0].expand(B)) @ rz(self.theta[l, q, 1].expand(B)) @ rx(ang[:, q])
                 rho = apply_1q(rho, U, q, self.n)
-            rho = rho[:, self.inv][:, :, self.inv]                      # CNOT ring E
+            if self.entangler == "cnot":
+                rho = rho[:, self.inv][:, :, self.inv]                  # CNOT ring E (manuscript)
+            else:
+                ph = self.czphase.to(rho.real.dtype)
+                rho = rho * (ph[:, None] * ph[None, :])                 # CZ ring E (option)
+        return rho
+
+    def forward(self, rho, z):
+        rho = self.evolve(rho, z)
+        if self.random_fixed:
+            p_all = torch.diagonal(rho, dim1=1, dim2=2).real
+            return self.head(p_all), probs(rho, self.readout, self.n)
         p = probs(rho, self.readout, self.n)
         return torch.exp(self.log_tau) * (p - 1.0 / self.K), p

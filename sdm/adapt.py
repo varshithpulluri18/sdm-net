@@ -1,50 +1,49 @@
-"""adapt.py - Riemannian re-centering in quantum form (Prop. 3) and the quantum adapter (Algorithm 3)."""
-import numpy as np
+"""adapt.py - few-shot cross-session adaptation (Algorithm 3). Re-centering lives in recenter.py."""
+import copy
 import torch
 import torch.nn.functional as F
-from scipy.linalg import eigh, logm
+from .recenter import powm, logm_h, karcher_mean, recenter, recenter_sessions   # re-exported
 
 
-def powm(M, p):
-    w, V = eigh(M)
-    return (V * w ** p) @ V.conj().T
+def _forward_loss(model, batch, y):
+    logits, _, _ = model(**batch)
+    return F.cross_entropy(logits, y)
 
 
-def karcher_mean(Cs, iters=50, tol=1e-8):
-    """Affine-invariant Riemannian mean of Hermitian PD matrices (Eq. karcher)."""
-    M = np.mean(Cs, 0)
-    for _ in range(iters):
-        Mh, Mih = powm(M, 0.5), powm(M, -0.5)
-        L = np.mean([logm(Mih @ C @ Mih) for C in Cs], 0)
-        L = (L + L.conj().T) / 2
-        w, V = eigh(L)
-        M = Mh @ (V * np.exp(w)) @ V.conj().T @ Mh
-        if np.linalg.norm(L) < tol:
-            break
-    return M
-
-
-def recenter(R, M, diagonal=False):
-    """Full (mixes channels) or diagonal (keeps the register meaning) re-centering, renormalized to trace 1."""
-    P = np.diag(np.diag(M).real ** -0.5) if diagonal else powm(M, -0.5)
-    out = np.einsum('ij,njk,kl->nil', P, R, P.conj().T)
-    return out / np.trace(out, axis1=1, axis2=2).real[:, None, None]
-
-
-def quantum_adapter(model, R, S, y, steps=100, lr=1e-2, lam_a=1e-2, device="cpu"):
-    """Update only the last circuit layer (theta_L, c_L) and the temperature with L2-SP (Eq. adapter)."""
+def quantum_adapter(model, batch, y, steps=100, lr=1e-2, lam_a=1e-2):
+    """Algorithm 3: update only the last circuit layer (theta_L, c_L) and the temperature, with L2-SP
+    toward the source solution. 3n + 1 = 19 parameters for n = 6. Returns a NEW model (source untouched)."""
+    model = copy.deepcopy(model)
     circ = model.circ
+    if circ.random_fixed:
+        raise ValueError("quantum adapter is undefined for the random fixed circuit (A8)")
     for p in model.parameters():
         p.requires_grad_(False)
     for p in (circ.theta, circ.c, circ.log_tau):
         p.requires_grad_(True)
     th0, c0 = circ.theta.detach()[-1].clone(), circ.c.detach()[-1].clone()
     opt = torch.optim.Adam([circ.theta, circ.c, circ.log_tau], lr=lr)
-    R, S, y = R.to(device), S.to(device), y.to(device)
+    model.eval()                                          # no dropout/bn anyway; SNN is deterministic
     for _ in range(steps):
-        logits, _, _ = model(R, S)
-        loss = F.cross_entropy(logits, y) + lam_a * (((circ.theta[-1] - th0) ** 2).sum() + ((circ.c[-1] - c0) ** 2).sum())
+        loss = _forward_loss(model, batch, y) + lam_a * (((circ.theta[-1] - th0) ** 2).sum()
+                                                         + ((circ.c[-1] - c0) ** 2).sum())
         opt.zero_grad(); loss.backward()
-        circ.theta.grad[:-1] = 0; circ.c.grad[:-1] = 0          # freeze all but the last layer
+        circ.theta.grad[:-1] = 0; circ.c.grad[:-1] = 0    # freeze all but the last layer
         opt.step()
     return model
+
+
+def full_finetune(model, batch, y, steps=100, lr=1e-3):
+    """Baseline: fine-tune every trainable parameter on the k-shot set (no L2-SP)."""
+    model = copy.deepcopy(model)
+    params = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.Adam(params, lr=lr)
+    for _ in range(steps):
+        loss = _forward_loss(model, batch, y)
+        opt.zero_grad(); loss.backward(); opt.step()
+    return model
+
+
+def n_adapter_params(model):
+    c = model.circ
+    return c.theta[-1].numel() + c.c[-1].numel() + 1

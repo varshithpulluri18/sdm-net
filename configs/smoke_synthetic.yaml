@@ -1,0 +1,20 @@
+# Smoke test on synthetic data: checks the whole pipeline end to end in minutes on a CPU. NOT a result.
+name: smoke_synthetic
+dataset: synthetic
+subjects: [1]
+seeds: [0]
+ablations: [A0_flag, A1_osc_strict, A2_osc_envz, A3_osc_spikez, A4_spk, A5_real_osc,
+            A6_no_reupload, A7_shuffle_register, A8_random_fixed_circuit, A9_recenter_diag, A10_recenter_full]
+protocols: [P2]
+p3_ablations: [A10_recenter_full]
+out: results/smoke_synthetic.jsonl
+train:
+  epochs: 2
+  patience: 2
+  decim: 4
+  N: 8
+  n_cal: 8
+  k_max: 4
+  ks: [1, 4]
+  adapt_steps: 5
+  cache_dir: cache

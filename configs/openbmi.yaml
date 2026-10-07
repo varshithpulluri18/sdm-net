@@ -1,0 +1,20 @@
+# Main BCI IV-2a sweep (protocol P2 for every ablation, P3 for the ones listed in p3_ablations).
+# Hyper-parameters in `train` are placeholders until chosen by P1 on session 1 of subjects 1-3, then FROZEN.
+name: openbmi_main
+dataset: openbmi
+subjects: null      # all 54
+seeds: [0, 1, 2, 3, 4]
+ablations: [A0_flag, A1_osc_strict, A2_osc_envz, A3_osc_spikez, A4_spk, A5_real_osc,
+            A6_no_reupload, A7_shuffle_register, A8_random_fixed_circuit, A9_recenter_diag, A10_recenter_full]
+protocols: [P2]
+p3_ablations: [A0_flag, A9_recenter_diag, A10_recenter_full]   # source = no adaptation / re-centering only
+train:
+  epochs: 300
+  patience: 30
+  bs: 32
+  decim: 2            # envelope at 125 Hz for the SNN (plan, Risks table); set 1 for 250 Hz
+  n_cal: 48
+  k_max: 20
+  ks: [1, 2, 5, 10, 20]
+  cache_dir: cache
+  save_dir: results/openbmi_models

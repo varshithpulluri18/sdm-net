@@ -48,6 +48,26 @@ def rho_oscillatory(Z):
     return R
 
 
+def envelope_power_z(Z, eps=1e-30):
+    """SNN-independent side information for the osc_envz ablation (A2):
+    z_env[h, b] = log( (1 / 8T) * sum_{e, t} |Z_{h,b,e}(t)|^2 + eps ), returned as (n, 4) in the
+    order (L,mu), (L,beta), (R,mu), (R,beta) - the same order as the firing-rate z in model.py."""
+    n, d, T = Z.shape
+    P = (np.abs(Z) ** 2).mean(-1).reshape(n, 2, 2, 8).mean(-1)      # (n, h, b)
+    return np.log(P.reshape(n, 4) + eps)
+
+
+class Standardizer:
+    """z-score with statistics from the SOURCE (training) session only; reused unchanged on the target."""
+
+    def fit(self, Z):
+        self.mu, self.sd = Z.mean(0), Z.std(0) + 1e-8
+        return self
+
+    def transform(self, Z):
+        return (Z - self.mu) / self.sd
+
+
 def delta_thresholds(A_train, kappa=0.5):
     """delta_i = kappa * std(a_i), estimated on TRAINING trials only. A_train: (n, 32, T)."""
     return kappa * A_train.transpose(1, 0, 2).reshape(A_train.shape[1], -1).std(1)
