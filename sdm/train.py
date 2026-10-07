@@ -19,7 +19,7 @@ from .states import (analytic_register, rho_oscillatory, delta_thresholds, delta
                      envelope_power_z, Standardizer)
 from .model import SDMNet
 from .protocols import split_target
-from .adapt import recenter_sessions, quantum_adapter, full_finetune, n_adapter_params
+from .adapt import recenter_sessions, quantum_adapter, full_finetune, n_adapter_params, classical_adapter
 from . import ablations
 from .evalstats import E_AC
 
@@ -28,7 +28,7 @@ D_STREAMS = 32
 DEFAULTS = dict(dataset="bciciv2a", subject=1, seed=0, ablation="A0_flag", epochs=300, bs=32,
                 patience=30, lr_snn=1e-3, lr_q=1e-2, lam_r=1.0, r_target=0.05, lam2=1e-4, kappa=0.5,
                 decim=1, N=32, L=3, entangler="cnot", snn={}, n_cal=48, k_max=20, protocols=["P2"], ks=[1, 2, 5, 10, 20],
-                p3_methods=["source", "quantum_adapter", "full_finetune"], adapt_steps=100,
+                p3_methods=["source", "quantum_adapter", "classical_adapter", "full_finetune"], adapt_steps=100,
                 trial_s=None, cache_dir="cache", save_dir=None, device=None)
 
 
@@ -282,11 +282,12 @@ def run(cfg=None, **kw):
                 else:
                     sh = split.shots(k)
                     b = batch_to(subset(tgt, sh), device, model)
-                    fn = quantum_adapter if method == "quantum_adapter" else full_finetune
+                    fn = {"quantum_adapter": quantum_adapter, "classical_adapter": classical_adapter,
+                          "full_finetune": full_finetune}[method]
                     m = fn(model, b, yt[sh].to(device), steps=cfg["adapt_steps"])
                 logits, _, hid, ins = predict(m, subset(tgt, te), device)
-                n_ad = n_adapter_params(model) if method == "quantum_adapter" else (
-                    sum(model.n_params().values()) if method == "full_finetune" else 0)
+                n_ad = {"quantum_adapter": lambda: n_adapter_params(model), "classical_adapter": lambda: m.n_params(),
+                        "full_finetune": lambda: sum(model.n_params().values()), "source": lambda: 0}[method]()
                 rows.append({**base, "protocol": "P3", "method": method, "k": k, "n_test": len(te),
                              "n_adapted_params": n_ad, "adapt_runtime_s": round(time.time() - t1, 2),
                              **metrics(y_tgt[te], logits.argmax(1).numpy(), K, cfg["trial_s"])})

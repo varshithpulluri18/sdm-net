@@ -7,8 +7,9 @@ moabb==1.7.2
 pyriemann==0.12
 braindecode==1.8.1
 cvxpy==1.9.3
-pennylane==0.45.1
 scikit-posthocs==0.17.0
 matplotlib==3.11.2
 pandas==3.0.5
 pyyaml==6.0.3
+qiskit==2.5.2
+qiskit-aer==0.17.2

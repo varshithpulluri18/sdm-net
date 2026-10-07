@@ -34,9 +34,8 @@ P2 is evaluated on all non-calibration target trials (240 / 168), the same trial
 - no adaptation (A0)
 - re-centering only (A9/A10, k = 0)
 - quantum adapter (θ_L, c_L, τ; 19 parameters; L2-SP, 100 Adam steps, lr 10⁻²)
+- **matched classical adapter (C9)**: the source model is frozen; a low-rank residual map on its outputs, logits' = τ·logits + U V [logits, z] + b, initialised at the source (U = 0, τ = 1), with the largest rank that fits in 19 parameters (17 for K = 4, 19 for K = 2). Same k-shot sets, test set, optimiser, steps, learning rate and L2-SP strength as the quantum adapter. This answers "would any tiny classical adapter do as well?"
 - full fine-tuning (all parameters, 100 steps, lr 10⁻³)
-
-The plan's "parameter-matched classical head" for P3 is **not implemented**. Either drop it from the text or ask for it.
 
 **3.9 Energy.**
 - SNN: SOP = input spikes × N + hidden spikes × (N + 1), each costing E_AC = 0.9 pJ.
@@ -88,10 +87,10 @@ The plan's "parameter-matched classical head" for P3 is **not implemented**. Eit
 - amplitude damping γ ∈ {10⁻³, 10⁻²}
 - symmetric readout error e ∈ {1%, 3%}
 
-The simulator, noise channels included, matches PennyLane default.mixed to within 10⁻⁶. **Zero-noise extrapolation and hardware runs are not implemented**: remove them from 3.10 and 4.6, or mark them as future work.
+The simulator, noise channels included, was cross-checked against Qiskit (`quantum_info.DensityMatrix` with `qiskit_aer` depolarizing and amplitude-damping channels): agreement within 10⁻⁶ on 32 configurations (both entanglers, K = 4/2, with and without re-uploading, noiseless and noisy). **Zero-noise extrapolation and hardware runs are not implemented**: remove them from 3.10 and 4.6, or mark them as future work.
 
 **3.11 Implementation.**
-- Python 3.13, PyTorch 2.14, MNE 1.13, MOABB 1.7, pyRiemann 0.12, braindecode 1.8, cvxpy 1.9, PennyLane 0.45. Replace with the runner's `env_report.txt` if those versions differ.
+- Python 3.13, PyTorch 2.14, MNE 1.13, MOABB 1.7, pyRiemann 0.12, braindecode 1.8, cvxpy 1.9, Qiskit 2.5 / Qiskit Aer 0.17 (cross-check only). Replace with the runner's `env_report.txt` if those versions differ.
 - Remove "full code in Appendix A". The code is now a repository; cite GitHub + Zenodo instead.
 
 **Abstract.** "A [19]-parameter quantum adapter" is correct: 3n + 1 with n = 6.
@@ -99,7 +98,6 @@ The simulator, noise channels included, matches PennyLane default.mixed to withi
 ## 2. Things the draft says that the code does **not** do (fix the text or ask for code)
 
 - Zero-noise extrapolation and cloud-QPU runs (7.6 iii–iv).
-- Parameter-matched classical head as a P3 baseline.
 - PhysioNet and intracortical stretch goals (the plan already drops them first).
 - Cross-subject protocol P4 (optional in the plan).
 - The ALIF neurons' "τ_m ∈ [10, 40] ms, τ_a ∈ [100, 600] ms trainable" is implemented as a log-parameterized initialization range. During training the time constants are unconstrained (they stay positive). Say "initialised in".
@@ -115,7 +113,7 @@ The simulator, noise channels included, matches PennyLane default.mixed to withi
 | H4 (TOST vs linear) | `hypotheses.csv`, row "H4" |
 | 4.6 ceiling and shots, Figure 3 | `ceiling.csv`, `shots.csv` |
 | 4.6 noise (H6) | `noise.csv` (+ the Lemma 3 line printed by the script) |
-| 4.7 few-shot, Figure 4 + H5 | `fewshot.tex`, `fig_fewshot.pdf`, `hypotheses.csv` row "H5" |
+| 4.7 few-shot, Figure 4 + H5 | `fewshot.tex`, `fig_fewshot.pdf`, `hypotheses.csv` row "H5", `adapter_comparison.csv` (quantum vs matched classical adapter per k, Holm) |
 | Accuracy / parameters / energy figure | `fig_acc_vs_params.pdf`, columns `n_params_readout`, `energy_uJ` in `master.csv` |
 | Cross-session plasticity (7.7) | `class_mean_divergences.csv` (rows with session "1vs2") |
 | CNOT sensitivity (Supplement) | `results/summary_bciciv2a_cnot/` |

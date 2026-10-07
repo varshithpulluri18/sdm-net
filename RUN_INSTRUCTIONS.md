@@ -37,7 +37,7 @@ python tests/test_states_numpy.py        # ... OK
 python tests/synthetic_demo.py           # must show "Helstrom P1*": 0.7816
 python tests/test_protocol_numpy.py      # ALL PROTOCOL CHECKS PASSED
 python tests/test_model_torch.py         # ALL MODEL CHECKS PASSED
-python tests/test_pennylane_parity.py    # PennyLane parity: OK
+python tests/test_qiskit_parity.py       # Qiskit parity (32 configurations): OK
 python run_experiments.py configs/smoke_study.yaml          # synthetic rehearsal of the whole chain, ~3 min
 python scripts/summarize.py --dataset synthetic results/smoke_study.jsonl
 ```
@@ -155,7 +155,7 @@ tar czf sdm_results_$(date +%Y%m%d).tgz results/*.jsonl results/summary_* result
 |---|---|
 | `results/*.jsonl` | Raw rows, one per job / protocol / k. Includes trial-level `y_true` / `y_pred`, `status`, `config_hash`, `git_commit`. |
 | `results/summary_<dataset>/master.csv` | Every row in one table (the "master CSV"). |
-| `per_subject_P2.csv`, `main_table.{csv,tex}`, `ablations.{csv,tex}`, `hypotheses.csv`, `fewshot.{csv,tex}`, `friedman_ranks.csv`, `nemenyi_p.csv`, `chance_permutation.csv` | Paper tables and pre-registered statistics. |
+| `per_subject_P2.csv`, `main_table.{csv,tex}`, `ablations.{csv,tex}`, `hypotheses.csv`, `adapter_comparison.csv`, `fewshot.{csv,tex}`, `friedman_ranks.csv`, `nemenyi_p.csv`, `chance_permutation.csv` | Paper tables and pre-registered statistics. |
 | `h1_*`, `bloch_trials.csv`, `timecourse.csv`, `class_mean_divergences.csv` | Neurophysiology (H1, Figure 3). |
 | `ceiling.csv`, `shots.csv`, `noise.csv` | Theorem 1 ceiling, shot budget, noise (H6). |
 | `fig_*.pdf` | Draft figures (Srikar restyles them). |

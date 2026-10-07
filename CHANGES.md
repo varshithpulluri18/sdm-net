@@ -94,7 +94,7 @@ All original tests (`test_core_numpy.py`, `test_states_numpy.py`, `synthetic_dem
 
 - Controls C2 (parameter-matched MLP), C8 (SNN + linear readout), C7 deep baselines (braindecode), and a matched-parameter classical head for P3.
 - Classical controls C1–C6 exist in `controls.py` but are not wired into the runner.
-- PennyLane parity/noise (`noise_pl.py`): untouched. `QubitDensityMatrix` must be checked against the pinned PennyLane version; the parity check also needs updating for the configurable readout and the CZ option.
+- ~~PennyLane parity/noise~~ — done later; replaced by the Qiskit cross-check (see the freeze section).
 - Nothing has run on real EEG. Order on the cluster: `scripts/check_data.py` → `configs/timing_s1.yaml` → P1. MOABB downloads were not possible from this sandbox, so `load_subject` for `bciciv2a` and `openbmi` is untested. Check channel names, session labels and class names on subject 1 first.
 
 ## Compute note
@@ -110,8 +110,15 @@ Python 3.13, numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, torch 2.14.1, pyyaml
 - **Bug fix, OpenBMI loader:** MOABB's `Lee2019_MI()` defaults to `test_run=False` for imagery, which returns only the 100 offline trials per session. The loader now requests `train_run=True, test_run=True`, giving 200 trials per session as the protocol assumes. Mention the online run in Methods.
 - **Baselines C1–C8** (`sdm/baselines.py`): same 16 electrodes, sessions, seeded split and row schema as SDM-Net. Pairing is tested: identical `y_true` and `n_test`. Deep-model MACs are counted with torch's FlopCounterMode (checked against a hand count).
 - **Protocol P1** (`protocols: [P1]`): 5-fold CV inside session 1 only, for the SNN knobs. `variants:` in configs gives a knob grid. `configs/p1/step1..4` and `scripts/p1_report.py` implement the pre-specified selection rule. On synthetic data, ϑ₀ = 0.3 alone moves the SNN from 80% silent trials (rate 3×10⁻⁴) to 0% silent at 5.7% firing.
-- **Noise** in the simulator (per-qubit depolarizing, amplitude damping, global depolarizing, readout error). Lemma 3 is reproduced exactly, including p_eff = 1 − Π(1 − p_i). `noise_pl.py` is updated for configurable readout, CZ and noise, and **matches PennyLane 0.45 to within 10⁻⁶ on all 24 configurations** (`tests/test_pennylane_parity.py`).
+- **Noise** in the simulator (per-qubit depolarizing, amplitude damping, global depolarizing, readout error). Lemma 3 is reproduced exactly, including p_eff = 1 − Π(1 − p_i). The independent cross-check now uses **Qiskit** (`sdm/noise_qiskit.py`, see the freeze section).
 - **Analysis scripts:** `scripts/summarize.py` (tables, pre-registered statistics, draft figures), `scripts/ceiling_shots_noise.py` (Theorem 1 SDP ceiling, shot curves, noise from saved models), `scripts/h1_physiology.py` (H1, Bloch vectors, time courses, divergences).
 - Saved models now include the rebuild kwargs, the config, the class-mean states and the trial-level predictions. Result rows include `status` (failed jobs are recorded and retried), `entangler`, `snn_knobs`, `y_true`/`y_pred`, P1 health metrics.
 - `RUN_INSTRUCTIONS.md` (runner's manual), `MANUSCRIPT_UPDATES.md` (Overleaf changes and the file → table map), `requirements-tested.txt` (exact versions tested), `scripts/env_report.sh`.
-- Validated here: MNE 1.13, MOABB 1.7 (dataset metadata and paradigm APIs), braindecode 1.8 (EEGNet, ShallowFBCSPNet, EEGConformer), cvxpy 1.9 (SDP ceiling), PennyLane 0.45. **Still unvalidated: actual data download and loading.** The sandbox cannot reach the dataset servers, so Step 2 of RUN_INSTRUCTIONS is the first real test.
+- Validated here: MNE 1.13, MOABB 1.7 (dataset metadata and paradigm APIs), braindecode 1.8 (EEGNet, ShallowFBCSPNet, EEGConformer), cvxpy 1.9 (SDP ceiling), Qiskit 2.5 / Aer 0.17. **Still unvalidated: actual data download and loading.** The sandbox cannot reach the dataset servers, so Step 2 of RUN_INSTRUCTIONS is the first real test.
+
+## Experiment freeze v1 (7 Oct, tag `sdm-net-experiment-freeze-v1`)
+
+- **PennyLane replaced by Qiskit** for the independent simulator cross-check. `sdm/noise_qiskit.py` builds the same circuit as a `QuantumCircuit`, maps qubit q to Qiskit qubit n−1−q (little-endian), evolves a `quantum_info.DensityMatrix`, and takes the noise channels from `qiskit_aer.noise`. `tests/test_qiskit_parity.py` checks 32 configurations: max |Δp| = 1.0×10⁻⁶. PennyLane is removed from the requirements.
+- **C9 — matched classical few-shot adapter** (`classical_adapter` in P3, `sdm/adapt.py`): the frozen source model plus a low-rank residual map on [logits, z], with ≤ 19 parameters (17 for K = 4, 19 for K = 2). It starts exactly at the source model and uses the quantum adapter's optimiser, steps, lr and L2-SP. `summarize.py` writes `adapter_comparison.csv` (quantum vs classical per k, Wilcoxon, Holm) and draws it in `fig_fewshot.pdf`.
+- **Scope closed — removed from the paper or moved to future work, not implemented:** zero-noise extrapolation, QPU runs, cross-subject P4, PhysioNet, intracortical data, neuromorphic-chip energy measurements.
+- From this tag on, `sdm/`, `configs/` (except the P1-chosen SNN knobs) and `scripts/` do not change except for technical failures. Low accuracy is a result, not a reason to redesign.

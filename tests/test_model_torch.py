@@ -138,6 +138,21 @@ def test_quantum_adapter_touches_only_last_layer():
     assert all(p.requires_grad for n, p in m.named_parameters() if n.startswith("circ.theta"))
 
 
+def test_classical_adapter_matched_budget_starts_at_source_and_freezes_source():
+    from sdm.adapt import ClassicalAdapter, classical_adapter
+    for K, expect in ((4, 17), (2, 19)):
+        m = SDMNet(state_mode="osc", z_mode="env", n_classes=K)
+        x = inputs(); x.pop("spikes")
+        ad = ClassicalAdapter(copy.deepcopy(m), K)
+        assert ad.n_params() == expect <= 19
+        with torch.no_grad():
+            assert torch.allclose(ad(**x)[0], m(**x)[0], atol=1e-6)          # U = 0, tau = 1 -> source
+        y = torch.arange(B) % K
+        ad2 = classical_adapter(m, x, y, steps=5, lr=0.1)
+        assert all(torch.equal(a, b) for a, b in zip(ad2.source.state_dict().values(), m.state_dict().values()))
+        assert not torch.allclose(ad2.U, torch.zeros_like(ad2.U))
+
+
 def test_all_ablations_build_and_run():
     for name, a in ablations.ABLATIONS.items():
         m = SDMNet(**a["model"])
@@ -168,8 +183,8 @@ train: {{epochs: 1, patience: 1, decim: 5, N: 4, n_cal: 8, k_max: 4, ks: [1, 4],
         for _ in range(2):
             subprocess.run([sys.executable, "run_experiments.py", p], check=True, capture_output=True)
         rows = [json.loads(l) for l in open(f"{d}/r.jsonl")]
-        # A2: one P2 row; A10: P2 + P3 source + 2 adapter k + 2 finetune k = 6 rows -> 7 total, not 14
-        assert len(rows) == 7, len(rows)
+        # A2: 1 P2 row; A10: P2 + P3 source + 2 x (quantum, classical, finetune) k = 8 rows -> 9 total, not 18
+        assert len(rows) == 9, len(rows)
         assert {r["protocol"] for r in rows} == {"P2", "P3"}
         a2 = [r for r in rows if r["ablation"] == "A2_osc_envz"][0]
         assert a2["n_params_snn"] == 0 and a2["energy_uJ"] == 0.0

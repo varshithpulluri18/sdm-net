@@ -8,7 +8,7 @@ label-permutation tests against chance per subject (5000 permutations).
     python scripts/summarize.py --dataset bciciv2a results/*.jsonl --out results/summary_bciciv2a
 
 Writes to --out: master.csv, per_subject_P2.csv, main_table.{csv,tex}, ablations.{csv,tex},
-hypotheses.csv, fewshot.{csv,tex}, friedman_ranks.csv, chance_permutation.csv, failed_jobs.csv,
+hypotheses.csv, adapter_comparison.csv, fewshot.{csv,tex}, friedman_ranks.csv, chance_permutation.csv, failed_jobs.csv,
 and draft figures fig_ablations.pdf, fig_fewshot.pdf, fig_acc_vs_params.pdf."""
 import argparse, json, os, sys
 import numpy as np
@@ -33,7 +33,7 @@ MASTER_COLS = ["dataset", "subject", "seed", "protocol", "ablation", "family", "
                "n_adapted_params", "epochs_run", "best_val", "sec_per_epoch", "spike_rate_mean",
                "silent_trial_fraction", "src_silent_trial_fraction", "energy_uJ", "sops", "macs_per_trial",
                "n_test", "status", "error", "snn_knobs", "config_hash", "git_commit"]
-BLUE, ORANGE, AQUA, YELLOW = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"     # validated categorical slots 1-4
+BLUE, ORANGE, AQUA, YELLOW, MAGENTA = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"   # validated slots 1-5
 
 
 def load(paths):
@@ -207,6 +207,23 @@ def main():
                                                  "median diff (pts)": 100 * md, "p (one-sided)": p, "rank-biserial": rb}])])
     hyp.to_csv(f"{out}/hypotheses.csv", index=False)
 
+    # ---- quantum vs matched classical adapter (C9), per k, two-sided, Holm across k
+    comp = []
+    for base in sorted(p3.ablation.unique()):
+        for k in sorted(p3[(p3.ablation == base) & (p3.method == "quantum_adapter")].k.unique()):
+            q = p3[(p3.ablation == base) & (p3.method == "quantum_adapter") & (p3.k == k)].groupby("subject").acc.mean()
+            c = p3[(p3.ablation == base) & (p3.method == "classical_adapter") & (p3.k == k)].groupby("subject").acc.mean()
+            d = pd.concat([q, c], axis=1, keys=["q", "c"]).dropna()
+            if len(d) > 1:
+                p_, rb, md = wilcoxon_rb(d.q, d.c)
+                comp.append({"model": base, "k": k, "n": len(d), "quantum_median": d.q.median(), "classical_median": d.c.median(),
+                             "median diff (pts)": 100 * md, "p (two-sided)": p_, "rank-biserial": rb})
+    if comp:
+        comp = pd.DataFrame(comp)
+        for base in comp.model.unique():
+            i = comp.model == base; comp.loc[i, "p Holm (across k)"] = holm(comp.loc[i, "p (two-sided)"])
+        comp.to_csv(f"{out}/adapter_comparison.csv", index=False)
+
     # ---- few-shot (P3)
     fs_rows = []
     for base in sorted(p3.ablation.unique()):
@@ -276,12 +293,13 @@ def figures(S, fs, meta, out, ds):
     if len(fs):                                                          # few-shot curves, <=4 series, direct labels
         fig, ax = plt.subplots(figsize=(6, 3))
         series = [("A10_recenter_full", "quantum_adapter", "Quantum adapter (19 params)", BLUE),
-                  ("A10_recenter_full", "full_finetune", "Full fine-tune", ORANGE)]
+                  ("A10_recenter_full", "classical_adapter", "Matched classical adapter (C9)", ORANGE),
+                  ("A10_recenter_full", "full_finetune", "Full fine-tune", AQUA)]
         for m, meth, lab, col in series:
             g = fs[(fs.model == m) & (fs.method == meth)].sort_values("k")
             if len(g):
                 ax.plot(g.k, 100 * g.acc_median, "-o", color=col, lw=2, ms=4, label=lab)
-        for m, lab, col in (("A10_recenter_full", "Re-centering only", AQUA), ("A0_flag", "No adaptation", YELLOW)):
+        for m, lab, col in (("A10_recenter_full", "Re-centering only", YELLOW), ("A0_flag", "No adaptation", MAGENTA)):
             g = fs[(fs.model == m) & (fs.method == "source")]
             if len(g):
                 ax.axhline(100 * g.acc_median.iloc[0], color=col, lw=2, ls="--", label=lab)

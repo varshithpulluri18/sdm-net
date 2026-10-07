@@ -36,7 +36,7 @@ density matrices, delta spikes, oscillatory side information), sdm/snn.py (ALIF 
 sdm/qsim.py (exact density-matrix simulator), sdm/model.py (SDM-Net), sdm/ablations.py,
 sdm/protocols.py (target-session splits), sdm/recenter.py, sdm/adapt.py, sdm/train.py (P1/P2/P3),
 sdm/baselines.py (C1-C8), run_experiments.py (grid runner for ablations, baselines and P1 variants),
-sdm/ceiling.py, sdm/biomarkers.py, sdm/noise_pl.py (PennyLane parity), sdm/evalstats.py,
+sdm/ceiling.py, sdm/biomarkers.py, sdm/noise_qiskit.py (Qiskit parity), sdm/evalstats.py,
 sdm/controls.py (original control helpers; superseded by baselines.py).
 scripts/: check_data.py, h1_physiology.py, p1_report.py, summarize.py, ceiling_shots_noise.py,
 env_report.sh, slurm_array.sh. configs/: real-data sweeps, configs/p1/ tuning steps, smoke_* (synthetic tests).
