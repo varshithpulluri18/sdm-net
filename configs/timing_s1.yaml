@@ -1,0 +1,14 @@
+# Short timing/health run on real data BEFORE choosing epochs/patience/batch for P1.
+# Look at: sec_per_epoch, gpu_peak_mem_MB, src_silent_trial_fraction, spike_rate_mean, best_val, epochs_run.
+name: timing_s1
+dataset: bciciv2a
+subjects: [1]
+seeds: [0]
+ablations: [A0_flag, A2_osc_envz]
+protocols: [P2]
+out: results/timing_s1.jsonl
+train:
+  epochs: 20
+  patience: 5
+  decim: 2
+  cache_dir: cache

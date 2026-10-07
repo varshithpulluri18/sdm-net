@@ -4,36 +4,52 @@ Base: the professor's `SDM-Net_code (1) (1).zip` (the copy with `tests/synthetic
 
 ## Decisions needed from the PI before the experiment configuration is frozen
 
-1. **Entangler: CNOT ring (manuscript) vs CZ ring. This is new and important.**
-   The readout measures qubits 1–2 (hemisphere, band), and the theory reads them as neurophysiology (Prop. 2). But the CNOT ring XORs the hemisphere bit with electrode-pair bits after the first layer or two. So at near-identity initialization, the measured "hemisphere" qubit is no longer the hemisphere.
-   - On synthetic data where ⟨Z₁⟩ alone separates the classes (96% source, 100% target with threshold 0), the *untrained* A1 readout gets 0.42 accuracy with the CNOT ring (corr(p_left, ⟨Z₁⟩) = −0.29). With the entangler removed it gets 0.96.
-   - After training (40 epochs, synthetic data, seed 0; smoke test only, not a result):
+1. **Entangler: CNOT ring (manuscript) vs CZ ring.**
+   Prop. 2 concerns the *input* state and is unaffected. The issue is the readout at initialization. The trainable rotations start near the identity, but the CNOT ring is a fixed non-trivial permutation. After a layer or two, the measured "hemisphere" qubit equals hemisphere XOR electrode-pair bits, so the initial classifier scrambles a signal that is already useful.
+   - On synthetic data where ⟨Z₁⟩ alone separates the classes (96% source, 100% target at threshold 0), the *untrained* A1 readout gets 0.42 with the CNOT ring (corr(p_left, ⟨Z₁⟩) = −0.29). With the entangler removed it gets 0.96.
+   - After training (40 epochs, synthetic data, one seed; smoke test, not a result):
 
      | entangler | A1 osc_strict | A6 no_reupload | A0 flag |
      |---|---|---|---|
      | CNOT | 0.300 | 0.475 | 0.925 |
      | CZ   | 1.000 | 0.850 | 0.700 |
 
-   - **Consequence:** with CNOT, the A1→A2 step of the H3 ladder would largely measure "z helps undo the entangler's scrambling", not "re-uploading adds information". The CNOT ring also weakens the near-identity-initialization argument against barren plateaus, because the initial circuit is not close to the identity on the readout.
-   - **Option added:** `entangler: cz`. It is diagonal in the computational basis, so measured populations are untouched at initialization and p(left) = (1 + ⟨Z₁⟩)/2 exactly when all angles are 0 (tested). Lemmas 1–3 hold for any unitary entangler.
-   - **Proposal:** choose the entangler in P1 (session 1 of subjects 1–3) together with the other hyper-parameters, then freeze it. Default is still `cnot` so nothing deviates from the manuscript until you decide.
+   - **Consequences:**
+     - With CNOT, the A1→A2 step of the H3 ladder partly measures "data-dependent rotations compensate for the fixed topology" rather than "re-uploading adds information".
+     - The manuscript's "near-identity initialization" is accurate for the rotations but not for the whole circuit. Suggested wording: *"Trainable single-qubit rotations are initialized near the identity; the entangling topology is fixed and selected during the development protocol."*
+   - **Option added:** `entangler: cz`. It is diagonal in the computational basis, so with all angles at 0, p(left) = (1 + ⟨Z₁⟩)/2 exactly (tested). Lemmas 1–3 hold for any unitary entangler.
+   - **Proposal:**
+     - Choose the entangler in P1 (session 1 of subjects 1–3) and freeze it before the primary experiments. Slight preference for CZ for the reasons above, but the full model favored CNOT on the one synthetic seed, so let P1 decide.
+     - Report the other entangler as a predefined sensitivity analysis on a subset.
+     - Default remains `cnot` (manuscript) until the PI decides.
 
 2. **Re-centering only ρ_osc.** ρ_spk changes with every SNN update, so a differentiable session-level Karcher mean for it would be expensive and fragile. Implemented: re-center ρ_osc only; ρ_spk is not re-centered. Suggested Methods wording: *"Riemannian session re-centering is applied to the precomputed oscillatory state. The learned spiking branch is not explicitly re-centered because its state evolves jointly with the encoder during optimisation; session adaptation of this branch is handled through the learned representation and the few-shot readout adapter."* List it as a limitation. Do not justify it by trace normalization, which does not remove session shift.
 
-3. **Target-session protocol (implemented in `sdm/protocols.py`).** The target session is split into three disjoint, seed-controlled, class-stratified pools:
+3. **Target-session protocol (implemented in `sdm/protocols.py`).** Methods wording: *"A fixed class-stratified calibration subset was selected using labels solely for benchmark partitioning; labels were discarded before estimating the target-session mean."* (A chronological first-n block would be closer to deployment but can be class-imbalanced.) The target session is split into three disjoint, seed-controlled, class-stratified pools:
    - calibration `n_cal = 48`, unlabeled, used only for M_tgt
    - adaptation pool `k_max = 20` per class, nested k-shot sets
    - P3 test (the rest)
 
-   P2 is evaluated on every non-calibration trial, the same trials for all ablations, so results are paired. BCI IV-2a: 288 → 48 cal / 240 P2-test (80 adapt + 160 P3-test). OpenBMI: 200 → 48 / 152 (40 + 112). Please confirm n_cal and k_max. Strictly, "P2 without re-centering" could use all 288 trials; we evaluate it on 240 so that every comparison is paired.
+   P2 is evaluated on every non-calibration trial, the same trials for all ablations, so results are paired. BCI IV-2a: 288 → 48 cal / 240 P2-test (80 adapt + 160 P3-test). OpenBMI: 200 → 48 / 152 (40 + 112). Please confirm n_cal and k_max. **OpenBMI:** 48 calibration trials is 24% of its 200-trial target session versus 17% for BCI IV-2a. Keep 48 for both, or scale by fraction (e.g. 32–40 for OpenBMI)? Strictly, "P2 without re-centering" could use all 288 trials; we evaluate it on 240 so that every comparison is paired.
 
-4. **A8 random fixed circuit.** Implemented reservoir-style: the circuit angles are drawn uniformly at random and frozen, all 6 qubits are measured, and a trained linear head maps the 64 basis probabilities to K logits (64K + K parameters). Confirm this matches what you meant by "readout trained".
+4. **A8 random fixed circuit.** Implemented reservoir-style: the circuit angles are drawn uniformly at random and frozen, all 6 qubits are measured, and a trained linear head maps the 64 basis probabilities to K logits (64K + K parameters). Confirm this matches what you meant by "readout trained". If so, name it in the manuscript as *"frozen random quantum feature map + trained linear readout"*, not just "random fixed circuit".
 
-5. **A7 shuffled register** permutes the 32 register indices of ρ_osc and ρ_spk with a fixed seeded permutation. The 4-dimensional side information z is left unchanged. It is a per-(hemisphere, band) summary that enters through RX angles, not register positions.
+5. **A7 shuffled register** permutes the 32 register indices of ρ_osc and ρ_spk with a fixed seeded permutation. The 4-dimensional side information z is left unchanged. It is a per-(hemisphere, band) summary that enters through RX angles, not register positions. Interpret A7 narrowly as *"effect of neuro-structured density-matrix indexing"*. It does not remove all anatomical information, because z still summarizes hemisphere × band.
 
-6. **Spike-rate z is not standardized** (as in the manuscript: log mean rate). The new oscillatory z (A2) *is* standardized with source-session statistics. Decide whether spike z should be standardized too.
+6. **Spike-rate z stays as in the manuscript** (raw log mean rate). The oscillatory z (A2) is standardized with source-session statistics. Revisit only if P1 shows optimization problems; standardized spike z can then be a sensitivity analysis.
 
-## Bug fixed
+7. **The SNN runs ~150x below its target firing rate. Week-3 gate issue, not fixed here.** Diagnostics now report silent-trial fraction and spike rate on the source and target sessions:
+   - With N = 32 on synthetic data, the population fires at ≈3.4×10⁻⁴ spikes/neuron/step after 1, 3, 6 and 12 epochs, against the r* = 5% target in Eq. (27). The firing-rate regularizer does not lift it: membrane potentials sit far below threshold, where the SuperSpike surrogate gradient is ≈1/(1+10)² ≈ 0.008.
+   - In the 2-epoch, N = 8 smoke run, 100% of trials were silent, so "A0" there was effectively oscillatory-only plus ρ_spk = I/d.
+   - On real data, check `src_silent_trial_fraction` and `spike_rate_mean` in the timing run. Candidate P1 knobs:
+     - W_in initialization gain
+     - lower ϑ₀
+     - wider surrogate (smaller κ_s)
+     - larger λ_r
+     - the plan's warm start from a rate-coded readout
+   - This matters for the paper: if the SNN barely fires, H3 and the energy figures describe a nearly silent encoder.
+
+## Bug fixed (keep; log how often it triggers via `silent_trial_fraction`)
 
 - **NaN in ρ_spk.** In the original `spiking_density`, a trial in which no ALIF neuron fires gives C_spk = 0 and ρ = 0/0 = NaN, which poisons the whole batch. At initialization the population barely fires (≈3×10⁻⁵ spikes/step), so this happens often. Fix: a 1e-12·I floor in the shrinkage, so a silent trial maps to the maximally mixed state I/d. Otherwise nothing changes.
 
@@ -53,7 +69,10 @@ Base: the professor's `SDM-Net_code (1) (1).zip` (the copy with `tests/synthetic
 | `run_experiments.py` | YAML grid runner: JSONL output (one row per protocol/method/k), resumes without duplicates (key = dataset, subject, seed, ablation, config_hash), `--shard i/n` for SLURM arrays, `--dry-run`, `--to-csv`. Logs git commit, host and library versions. |
 | `configs/` | `bciciv2a.yaml`, `openbmi.yaml` (hyper-parameters are placeholders until P1), `smoke_synthetic.yaml`. |
 | `tests/test_protocol_numpy.py` | 9 NumPy checks: Prop. 3 after re-centering, band blocks preserved, diagonal re-centering keeps the register, M_tgt uses only calibration trials, splits are disjoint/stratified/nested/deterministic, z_env order and source-only statistics, dataset readouts, H1 sign on synthetic data. |
-| `tests/test_model_torch.py` | 16 PyTorch checks: SNN bypass, A1 ≡ isospectral family, readout sizes, binary = hemisphere marginal of 4-class, the silent-SNN NaN fix, density-matrix validity, real_only removes Im, shuffle is a fixed permutation, A8 frozen, adapter touches only the last layer, all ablations run and backpropagate, CZ vs CNOT readout at identity, runner end-to-end + resume without duplicates. |
+| `scripts/check_data.py` | **Run first on real data.** Loader-only diagnostic with PASS/FAIL checks (16 electrodes, fs, epoch length, 2 sessions, trials per session, labels, NaNs, amplitude scale) plus Prop. 1 on every ρ_osc and the H1 table (⟨Z₁⟩, ⟨X₁⟩, ⟨Y₁⟩, ⟨Z₂⟩, PR by class and session; one-sided rank-sum test). No training. |
+| `configs/timing_s1.yaml` | Short real-data run (subject 1, A0 + A2, 20 epochs, patience 5) for sec/epoch, GPU memory and SNN health before choosing epochs/patience/batch. |
+| result rows | Now also include `sec_per_epoch`, `gpu_peak_mem_MB`, `src_silent_trial_fraction`, `silent_trial_fraction`, `spike_rate_mean`, `spike_rate_median`. |
+| `tests/test_model_torch.py` | 15 PyTorch checks: SNN bypass, A1 ≡ isospectral family, readout sizes, binary = hemisphere marginal of 4-class, the silent-SNN NaN fix, density-matrix validity, real_only removes Im, shuffle is a fixed permutation, A8 frozen, adapter touches only the last layer, all ablations run and backpropagate, CZ vs CNOT readout at identity, runner end-to-end + resume without duplicates. |
 
 All original tests (`test_core_numpy.py`, `test_states_numpy.py`, `synthetic_demo.py`) still pass with identical numbers.
 
@@ -62,11 +81,11 @@ All original tests (`test_core_numpy.py`, `test_states_numpy.py`, `synthetic_dem
 - Controls C2 (parameter-matched MLP), C8 (SNN + linear readout), C7 deep baselines (braindecode), and a matched-parameter classical head for P3.
 - Classical controls C1–C6 exist in `controls.py` but are not wired into the runner.
 - PennyLane parity/noise (`noise_pl.py`): untouched. `QubitDensityMatrix` must be checked against the pinned PennyLane version; the parity check also needs updating for the configurable readout and the CZ option.
-- Nothing has run on real EEG. MOABB downloads were not possible from this sandbox, so `load_subject` for `bciciv2a` and `openbmi` is untested. Check channel names, session labels and class names on subject 1 first.
+- Nothing has run on real EEG. Order on the cluster: `scripts/check_data.py` → `configs/timing_s1.yaml` → P1. MOABB downloads were not possible from this sandbox, so `load_subject` for `bciciv2a` and `openbmi` is untested. Check channel names, session labels and class names on subject 1 first.
 
 ## Compute note
 
-On 4 CPU threads, A0 with N = 32, decimated envelope (T = 250) and 38 training trials took about 2 s/epoch. BCI IV-2a has about 230 training trials per subject, so expect roughly 6× that per epoch on CPU, and up to 300 epochs before early stopping. 8 of the 11 ablations run the SNN, so the full BCI IV-2a grid is about 360 SNN training runs. Time one A0 run for subject 1 on the cluster GPU before planning the sweep.
+On 4 CPU threads, A0 with N = 32, decimated envelope (T = 250) and 38 training trials took about 2 s/epoch. BCI IV-2a has about 230 training trials per subject, so expect roughly 6× that per epoch on CPU, and up to 300 epochs before early stopping. 9 of the 11 ablations run the SNN (only A1 and A2 do not), so the full BCI IV-2a grid is about 405 SNN training runs. Each ablation is a different trained model, so runs cannot share training. Reuse is already built in where it exists: preprocessing is cached per subject, P3 reuses the source model inside the same job, and `save_dir` stores models and test probabilities so the ceiling, shot-budget and noise analyses load them instead of retraining. Time `configs/timing_s1.yaml` on the cluster GPU before planning the sweep.
 
 ## Environment used here
 

@@ -23,6 +23,8 @@ from .adapt import recenter_sessions, quantum_adapter, full_finetune, n_adapter_
 from . import ablations
 from .evalstats import E_AC
 
+D_STREAMS = 32
+
 DEFAULTS = dict(dataset="bciciv2a", subject=1, seed=0, ablation="A0_flag", epochs=300, bs=32,
                 patience=30, lr_snn=1e-3, lr_q=1e-2, lam_r=1.0, r_target=0.05, lam2=1e-4, kappa=0.5,
                 decim=1, N=32, L=3, entangler="cnot", n_cal=48, k_max=20, protocols=["P2"], ks=[1, 2, 5, 10, 20],
@@ -81,17 +83,29 @@ def subset(b, idx):
 # ---------------------------------------------------------------------------------------- eval
 @torch.no_grad()
 def predict(model, data, device, bs=64):
-    model.eval(); P, L, hid = [], [], 0.0
+    model.eval(); P, L, per_trial = [], [], []
     n = len(data["rho_osc"])
     for i in range(0, n, bs):
         b = batch_to(subset(data, slice(i, i + bs)), device, model)
         logits, p, rates = model(**b)
         P.append(p.cpu()); L.append(logits.cpu())
         if rates is not None:
-            hid += rates.sum().item() * data["spikes"].shape[2]          # rates * T = spike counts
+            per_trial.append((rates.sum((1, 2)) * data["spikes"].shape[2]).cpu())   # rates * T = spikes
     logits, p = torch.cat(L), torch.cat(P)
     in_spk = data["spikes"].sum().item() if model.uses_snn else 0.0
-    return logits, p, hid / n, in_spk / n
+    predict.spike_stats = spike_stats(torch.cat(per_trial).numpy() if per_trial else None, model, data)
+    hid = float(predict.spike_stats.get("hidden_spikes_per_trial", 0.0))
+    return logits, p, hid, in_spk / n
+
+
+def spike_stats(counts, model, data):
+    """SNN health diagnostics on a set of trials: silent trials map rho_spk to I/d (no information)."""
+    if counts is None:
+        return {}
+    T, N = data["spikes"].shape[2], model.snn.Win.out_features
+    rate = counts / (D_STREAMS * N * T)                    # spikes per neuron per time step
+    return {"hidden_spikes_per_trial": float(counts.mean()), "silent_trial_fraction": float((counts == 0).mean()),
+            "spike_rate_mean": float(rate.mean()), "spike_rate_median": float(np.median(rate))}
 
 
 def metrics(y, pred, K, trial_s=None):
@@ -121,6 +135,7 @@ def train_model(model, data, y, cfg, device):
     opt = torch.optim.Adam(groups, weight_decay=cfg["lam2"])
     yt = torch.as_tensor(y)
     best, best_state, patience, ep_run = -1.0, None, 0, 0
+    t_start = time.time()
     for ep in range(cfg["epochs"]):
         model.train(); perm = rng.permutation(tr); ep_run = ep + 1
         for i in range(0, len(perm), cfg["bs"]):
@@ -139,6 +154,7 @@ def train_model(model, data, y, cfg, device):
             if patience >= cfg["patience"]:
                 break
     model.load_state_dict(best_state)
+    train_model.sec_per_epoch = (time.time() - t_start) / max(ep_run, 1)
     return best, ep_run
 
 
@@ -169,7 +185,13 @@ def run(cfg=None, **kw):
     best_val, ep_run = train_model(model, src, y_src, cfg, device)
     train_s = time.time() - t0
 
-    base = dict(dataset=cfg["dataset"], subject=cfg["subject"], seed=cfg["seed"], ablation=cfg["ablation"],
+    timing = {"sec_per_epoch": round(train_model.sec_per_epoch, 3)}
+    if model.uses_snn:                                   # SNN health on the training session itself
+        predict(model, src, device)
+        timing["src_silent_trial_fraction"] = predict.spike_stats["silent_trial_fraction"]
+    if device == "cuda":
+        timing["gpu_peak_mem_MB"] = round(torch.cuda.max_memory_allocated() / 2 ** 20, 1)
+    base = dict(**timing, dataset=cfg["dataset"], subject=cfg["subject"], seed=cfg["seed"], ablation=cfg["ablation"],
                 recenter=abl["recenter"], state_mode=model.state_mode, z_mode=model.z_mode,
                 n_classes=K, best_val=best_val, epochs_run=ep_run, train_runtime_s=round(train_s, 2),
                 mixing_w=float(model.mixing_weight().detach()), config_hash=config_hash(cfg), **model.n_params())
@@ -179,7 +201,7 @@ def run(cfg=None, **kw):
         logits, p, hid, ins = predict(model, subset(tgt, te), device)
         rows.append({**base, "protocol": "P2", "method": "source", "k": 0, "n_test": len(te),
                      **metrics(y_tgt[te], logits.argmax(1).numpy(), K, cfg["trial_s"]),
-                     "hidden_spikes_per_trial": hid, **energy(model, hid, ins, cfg["N"])})
+                     **predict.spike_stats, **energy(model, hid, ins, cfg["N"])})
         if cfg["save_dir"]:
             os.makedirs(cfg["save_dir"], exist_ok=True)
             stem = os.path.join(cfg["save_dir"], f"{cfg['dataset']}_s{cfg['subject']}_{cfg['ablation']}_seed{cfg['seed']}")

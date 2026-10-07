@@ -13,6 +13,10 @@ See `CHANGES.md` for what changed relative to the original code and the decision
     python tests/test_model_torch.py         # model modes, readouts, ablations, adapter, runner
     python run_experiments.py configs/smoke_synthetic.yaml    # whole pipeline, all 11 ablations, ~20 s CPU
 
+    # real data: run these first, in this order
+    python scripts/check_data.py --dataset bciciv2a --subject 1      # loader + Prop. 1 + H1, no training
+    python run_experiments.py configs/timing_s1.yaml                 # sec/epoch, GPU memory, SNN health
+
     # single run
     python -m sdm.train --dataset bciciv2a --subject 1 --ablation A0_flag --decim 2
     # sweeps (resumable; one JSONL row per protocol/method/k)
