@@ -104,3 +104,14 @@ On 4 CPU threads, A0 with N = 32, decimated envelope (T = 250) and 38 training t
 ## Environment used here
 
 Python 3.13, numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, torch 2.14.1, pyyaml 6.0.3, pandas 3.0.5, pyriemann 0.12. MNE, MOABB, braindecode, cvxpy and PennyLane were not installed or tested here.
+
+## Handoff additions (7 Oct, afternoon)
+
+- **Bug fix, OpenBMI loader:** MOABB's `Lee2019_MI()` defaults to `test_run=False` for imagery, which returns only the 100 offline trials per session. The loader now requests `train_run=True, test_run=True`, giving 200 trials per session as the protocol assumes. Mention the online run in Methods.
+- **Baselines C1–C8** (`sdm/baselines.py`): same 16 electrodes, sessions, seeded split and row schema as SDM-Net. Pairing is tested: identical `y_true` and `n_test`. Deep-model MACs are counted with torch's FlopCounterMode (checked against a hand count).
+- **Protocol P1** (`protocols: [P1]`): 5-fold CV inside session 1 only, for the SNN knobs. `variants:` in configs gives a knob grid. `configs/p1/step1..4` and `scripts/p1_report.py` implement the pre-specified selection rule. On synthetic data, ϑ₀ = 0.3 alone moves the SNN from 80% silent trials (rate 3×10⁻⁴) to 0% silent at 5.7% firing.
+- **Noise** in the simulator (per-qubit depolarizing, amplitude damping, global depolarizing, readout error). Lemma 3 is reproduced exactly, including p_eff = 1 − Π(1 − p_i). `noise_pl.py` is updated for configurable readout, CZ and noise, and **matches PennyLane 0.45 to within 10⁻⁶ on all 24 configurations** (`tests/test_pennylane_parity.py`).
+- **Analysis scripts:** `scripts/summarize.py` (tables, pre-registered statistics, draft figures), `scripts/ceiling_shots_noise.py` (Theorem 1 SDP ceiling, shot curves, noise from saved models), `scripts/h1_physiology.py` (H1, Bloch vectors, time courses, divergences).
+- Saved models now include the rebuild kwargs, the config, the class-mean states and the trial-level predictions. Result rows include `status` (failed jobs are recorded and retried), `entangler`, `snn_knobs`, `y_true`/`y_pred`, P1 health metrics.
+- `RUN_INSTRUCTIONS.md` (runner's manual), `MANUSCRIPT_UPDATES.md` (Overleaf changes and the file → table map), `requirements-tested.txt` (exact versions tested), `scripts/env_report.sh`.
+- Validated here: MNE 1.13, MOABB 1.7 (dataset metadata and paradigm APIs), braindecode 1.8 (EEGNet, ShallowFBCSPNet, EEGConformer), cvxpy 1.9 (SDP ceiling), PennyLane 0.45. **Still unvalidated: actual data download and loading.** The sandbox cannot reach the dataset servers, so Step 2 of RUN_INSTRUCTIONS is the first real test.

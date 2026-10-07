@@ -175,6 +175,21 @@ train: {{epochs: 1, patience: 1, decim: 5, N: 4, n_cal: 8, k_max: 4, ks: [1, 4],
         assert a2["n_params_snn"] == 0 and a2["energy_uJ"] == 0.0
 
 
+def test_baselines_and_sdm_use_identical_test_trials_and_p1_has_no_target():
+    import tempfile
+    from sdm.train import run
+    from sdm.baselines import run as brun
+    with tempfile.TemporaryDirectory() as d:
+        kw = dict(dataset="synthetic", subject=1, seed=3, epochs=1, patience=1, decim=5, N=4, n_cal=8, k_max=4,
+                  cache_dir=d)
+        a = run(ablation="A2_osc_envz", **kw)[0]
+        b = brun({**kw, "ablation": "C1_linear_osc"})[0]
+        c = brun({**kw, "ablation": "C5_mdm_rc"})[0]
+        assert a["y_true"] == b["y_true"] == c["y_true"] and a["n_test"] == b["n_test"] == c["n_test"]
+        p1 = run(ablation="A2_osc_envz", protocols=["P1"], **kw)
+        assert len(p1) == 1 and p1[0]["protocol"] == "P1" and "y_true" not in p1[0]
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

@@ -1,0 +1,23 @@
+# P1 SNN tuning, step 4/4: firing-rate regulariser weight lambda_r (manuscript 1.0).
+# Protocol P1 = stratified 5-fold CV INSIDE SESSION 1 ONLY (session 2 is never evaluated).
+# Subjects 1-3, seed 0, A0 only. Run, then:  python scripts/p1_report.py results/p1_step4_lam_r.jsonl
+# Stop as soon as p1_report.py says a step is ELIGIBLE (no need to run later steps); record the choice.
+name: p1_step4_lam_r
+dataset: bciciv2a
+subjects: [1, 2, 3]
+seeds: [0]
+ablations: [A0_flag]
+protocols: [P1]
+out: results/p1_step4_lam_r.jsonl
+variants:
+  - {name: lam_r_1, lam_r: 1.0}
+  - {name: lam_r_5, lam_r: 5.0}
+  - {name: lam_r_20, lam_r: 20.0}
+train:
+  entangler: cz
+  snn: {}   # <-- EDIT: put the values chosen in the previous step(s) here, e.g. {th0: 0.5}
+  epochs: 100
+  patience: 20
+  bs: 32
+  decim: 2
+  cache_dir: cache

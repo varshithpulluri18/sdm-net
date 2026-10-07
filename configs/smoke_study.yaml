@@ -1,0 +1,12 @@
+# Rehearsal of the full chain on synthetic data (3 subjects x 2 seeds). Exercises summarize.py,
+# ceiling_shots_noise.py and the baselines. NOT a result.
+name: smoke_study
+dataset: synthetic
+subjects: [1, 2, 3]
+seeds: [0, 1]
+ablations: [A0_flag, A1_osc_strict, A2_osc_envz, A3_osc_spikez, A4_spk, A5_real_osc, A7_shuffle_register, A10_recenter_full]
+baselines: [C1_linear_osc, C1_linear_flag, C2_mlp_matched, C3_hs_svm, C4_ts_lr_rc, C5_mdm, C6_fbcsp_lda, C7_eegnet, C8_snn_linear]
+protocols: [P2]
+p3_ablations: [A0_flag, A10_recenter_full]
+out: results/smoke_study.jsonl
+train: {entangler: cz, epochs: 4, patience: 4, decim: 4, N: 8, n_cal: 8, k_max: 4, ks: [1, 2, 4], adapt_steps: 10, cache_dir: cache, save_dir: results/smoke_study_models}

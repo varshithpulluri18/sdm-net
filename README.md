@@ -1,7 +1,10 @@
 # SDM-Net: Spiking Density Matrices for neural decoding
 
 Code accompanying the research plan "Spiking Density Matrices" (Frontiers Research Topic 78091).
-See `CHANGES.md` for what changed relative to the original code and the decisions still open.
+
+- **Running the experiments:** follow `RUN_INSTRUCTIONS.md` step by step.
+- **Writing the paper:** `MANUSCRIPT_UPDATES.md` (Methods changes, and which output file fills which table/figure).
+- **What changed vs the original code and why:** `CHANGES.md`.
 
     pip install -r requirements.txt
 
@@ -31,6 +34,9 @@ A9 recenter_diag · A10 recenter_full. H3 ladder: A1 → A2 → A3 → A0.
 Layout: sdm/data.py (dataset registry: bciciv2a, openbmi, synthetic), sdm/states.py (analytic signals,
 density matrices, delta spikes, oscillatory side information), sdm/snn.py (ALIF + surrogate gradient),
 sdm/qsim.py (exact density-matrix simulator), sdm/model.py (SDM-Net), sdm/ablations.py,
-sdm/protocols.py (target-session splits), sdm/recenter.py, sdm/adapt.py, sdm/train.py,
-run_experiments.py, sdm/controls.py, sdm/ceiling.py, sdm/biomarkers.py, sdm/noise_pl.py,
-sdm/evalstats.py.
+sdm/protocols.py (target-session splits), sdm/recenter.py, sdm/adapt.py, sdm/train.py (P1/P2/P3),
+sdm/baselines.py (C1-C8), run_experiments.py (grid runner for ablations, baselines and P1 variants),
+sdm/ceiling.py, sdm/biomarkers.py, sdm/noise_pl.py (PennyLane parity), sdm/evalstats.py,
+sdm/controls.py (original control helpers; superseded by baselines.py).
+scripts/: check_data.py, h1_physiology.py, p1_report.py, summarize.py, ceiling_shots_noise.py,
+env_report.sh, slurm_array.sh. configs/: real-data sweeps, configs/p1/ tuning steps, smoke_* (synthetic tests).

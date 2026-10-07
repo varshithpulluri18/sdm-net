@@ -1,0 +1,7 @@
+name: smoke_a0
+dataset: synthetic4
+subjects: [1]
+seeds: [0]
+ablations: [A0_flag]
+out: results/smoke_a0.jsonl
+train: {epochs: 2, patience: 2, decim: 4, N: 8, n_cal: 16, k_max: 4, cache_dir: cache, save_dir: results/smoke_models}

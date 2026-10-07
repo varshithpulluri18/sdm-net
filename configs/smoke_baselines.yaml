@@ -1,0 +1,17 @@
+# Smoke test of every baseline on synthetic data (CPU, minutes). NOT a result.
+name: smoke_baselines
+dataset: synthetic4
+subjects: [1]
+seeds: [0]
+baselines: [C1_linear_osc, C1_linear_flag, C2_mlp_matched, C3_hs_svm, C3_bures_svm, C4_ts_lr, C4_ts_lr_rc,
+            C5_mdm, C5_mdm_rc, C6_fbcsp_lda, C7_eegnet, C7_shallow, C7_conformer, C8_snn_linear]
+out: results/smoke_baselines.jsonl
+train:
+  epochs: 2
+  patience: 2
+  decim: 4
+  N: 8
+  n_cal: 16
+  k_max: 4
+  cache_dir: cache
+  save_dir: results/smoke_models

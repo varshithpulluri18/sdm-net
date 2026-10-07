@@ -63,7 +63,9 @@ def load_subject(subject, dataset="bciciv2a", fs=250, tmin=0.0, tmax=3.5, **kw):
     elif dataset == "openbmi":
         from moabb.datasets import Lee2019_MI
         from moabb.paradigms import LeftRightImagery
-        ds = Lee2019_MI()                              # both the train and test runs of each session
+        # MOABB's default for imagery is test_run=False (100 offline trials/session). We use BOTH the offline
+        # (train) and online (test, with feedback) runs: 200 trials/session, as the split protocol assumes.
+        ds = Lee2019_MI(train_run=True, test_run=True)
         paradigm = LeftRightImagery(fmin=1.0, fmax=45.0, tmin=tmin, tmax=tmax,
                                     resample=fs, channels=CHANNELS)
     else:

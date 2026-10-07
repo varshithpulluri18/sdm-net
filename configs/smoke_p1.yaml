@@ -1,0 +1,12 @@
+name: smoke_p1
+dataset: synthetic
+subjects: [1, 2]
+seeds: [0]
+ablations: [A0_flag]
+protocols: [P1]
+out: results/smoke_p1.jsonl
+variants:
+  - {name: th0_1, snn: {th0: 1.0}}
+  - {name: th0_0.3, snn: {th0: 0.3}}
+  - {name: gain_8, snn: {win_gain: 8.0}}
+train: {entangler: cz, epochs: 2, patience: 2, decim: 4, N: 8, cache_dir: cache}

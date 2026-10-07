@@ -1,0 +1,20 @@
+# Classical / deep / neuromorphic controls C1-C8 on the SAME splits as configs/openbmi.yaml (same seeds, n_cal,
+# k_max, decim, cache). Run AFTER the main sweep: C1_linear_flag loads the saved A0 models from save_dir.
+# The seed changes the target calibration split, so baselines are paired with SDM-Net per subject AND seed.
+name: openbmi_baselines
+dataset: openbmi
+subjects: null      # all 54
+seeds: [0, 1, 2, 3, 4]
+baselines: [C1_linear_osc, C1_linear_flag, C2_mlp_matched, C3_hs_svm, C3_bures_svm, C4_ts_lr, C4_ts_lr_rc,
+            C5_mdm, C5_mdm_rc, C6_fbcsp_lda, C7_eegnet, C7_shallow, C7_conformer, C8_snn_linear]
+train:
+  entangler: cz
+  snn: {}             # MUST equal the frozen P1 values in configs/openbmi.yaml (C8 uses the same encoder)
+  epochs: 300
+  patience: 30
+  bs: 32
+  decim: 2
+  n_cal: 32
+  k_max: 20
+  cache_dir: cache
+  save_dir: results/openbmi_models

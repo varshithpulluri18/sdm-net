@@ -1,0 +1,14 @@
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+torch==2.14.1
+mne==1.13.2
+moabb==1.7.2
+pyriemann==0.12
+braindecode==1.8.1
+cvxpy==1.9.3
+pennylane==0.45.1
+scikit-posthocs==0.17.0
+matplotlib==3.11.2
+pandas==3.0.5
+pyyaml==6.0.3

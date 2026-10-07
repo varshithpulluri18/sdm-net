@@ -1,0 +1,23 @@
+# P1 SNN tuning, step 3/4: surrogate slope kappa_s (manuscript 10; smaller = wider).
+# Protocol P1 = stratified 5-fold CV INSIDE SESSION 1 ONLY (session 2 is never evaluated).
+# Subjects 1-3, seed 0, A0 only. Run, then:  python scripts/p1_report.py results/p1_step3_k_surr.jsonl
+# Stop as soon as p1_report.py says a step is ELIGIBLE (no need to run later steps); record the choice.
+name: p1_step3_k_surr
+dataset: bciciv2a
+subjects: [1, 2, 3]
+seeds: [0]
+ablations: [A0_flag]
+protocols: [P1]
+out: results/p1_step3_k_surr.jsonl
+variants:
+  - {name: k_surr_10, snn: {k_surr: 10.0}}
+  - {name: k_surr_5, snn: {k_surr: 5.0}}
+  - {name: k_surr_2, snn: {k_surr: 2.0}}
+train:
+  entangler: cz
+  snn: {}   # <-- EDIT: put the values chosen in the previous step(s) here, e.g. {th0: 0.5}
+  epochs: 100
+  patience: 20
+  bs: 32
+  decim: 2
+  cache_dir: cache

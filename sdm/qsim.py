@@ -32,6 +32,32 @@ def apply_1q(rho, U, q, n):
     return r.reshape(B, 2 ** n, 2 ** n)
 
 
+def apply_kraus_1q(rho, Ks, q, n):
+    """rho -> sum_k K_q rho K_q^dagger for single-qubit Kraus operators Ks (list of (2, 2) tensors)."""
+    B = rho.shape[0]
+    return sum(apply_1q(rho, K.to(CDT).expand(B, 2, 2), q, n) for K in Ks)
+
+
+def depol_kraus(p):
+    """Single-qubit depolarizing: rho -> (1 - p) rho + p I/2 (x) tr_q rho."""
+    I = torch.eye(2); X = torch.tensor([[0., 1.], [1., 0.]]); Z = torch.diag(torch.tensor([1., -1.]))
+    Y = torch.tensor([[0., -1j], [1j, 0.]])
+    return [math.sqrt(1 - 3 * p / 4) * I.to(CDT)] + [math.sqrt(p / 4) * P.to(CDT) for P in (X, Y, Z)]
+
+
+def amp_damp_kraus(g):
+    return [torch.tensor([[1., 0.], [0., math.sqrt(1 - g)]]), torch.tensor([[0., math.sqrt(g)], [0., 0.]])]
+
+
+def readout_confusion(p, e, nq):
+    """Symmetric readout bit-flip with probability e on each of the nq measured qubits. p: (B, 2**nq)."""
+    M1 = torch.tensor([[1 - e, e], [e, 1 - e]], dtype=p.dtype, device=p.device)
+    M = M1
+    for _ in range(nq - 1):
+        M = torch.kron(M, M1)
+    return p @ M.T
+
+
 def cnot_perm(ctrl, tgt, n):
     idx = torch.arange(2 ** n)
     shifts = (n - 1 - torch.arange(n))
@@ -96,6 +122,21 @@ class SDMCircuit(nn.Module):
             self.c = nn.Parameter(torch.zeros(L, n))
             self.log_tau = nn.Parameter(torch.tensor(math.log(10.0)))
             self.head = None
+        # Noise for the robustness study (Algorithm 5); all zero = exact noiseless simulation.
+        self.noise = dict(depol=0.0, amp_damp=0.0, global_depol=0.0, readout=0.0)
+
+    def _noise_layer(self, rho):
+        nz = self.noise
+        if nz["depol"] > 0 or nz["amp_damp"] > 0:
+            for q in range(self.n):
+                if nz["depol"] > 0:
+                    rho = apply_kraus_1q(rho, depol_kraus(nz["depol"]), q, self.n)
+                if nz["amp_damp"] > 0:
+                    rho = apply_kraus_1q(rho, amp_damp_kraus(nz["amp_damp"]), q, self.n)
+        if nz["global_depol"] > 0:
+            D = rho.shape[-1]
+            rho = (1 - nz["global_depol"]) * rho + nz["global_depol"] * torch.eye(D, dtype=rho.dtype, device=rho.device) / D
+        return rho
 
     def evolve(self, rho, z):
         B = rho.shape[0]
@@ -104,6 +145,7 @@ class SDMCircuit(nn.Module):
             for q in range(self.n):
                 U = ry(self.theta[l, q, 0].expand(B)) @ rz(self.theta[l, q, 1].expand(B)) @ rx(ang[:, q])
                 rho = apply_1q(rho, U, q, self.n)
+            rho = self._noise_layer(rho)                                # per-qubit noise after each layer
             if self.entangler == "cnot":
                 rho = rho[:, self.inv][:, :, self.inv]                  # CNOT ring E (manuscript)
             else:
@@ -117,4 +159,6 @@ class SDMCircuit(nn.Module):
             p_all = torch.diagonal(rho, dim1=1, dim2=2).real
             return self.head(p_all), probs(rho, self.readout, self.n)
         p = probs(rho, self.readout, self.n)
+        if self.noise["readout"] > 0:
+            p = readout_confusion(p, self.noise["readout"], len(self.readout))
         return torch.exp(self.log_tau) * (p - 1.0 / self.K), p

@@ -23,26 +23,37 @@ def git_commit():
 def expand(cfg):
     from sdm.data import get_spec
     subjects = cfg.get("subjects") or list(get_spec(cfg["dataset"]).subjects)
-    for subject, seed, abl in itertools.product(subjects, cfg["seeds"], cfg["ablations"]):
-        job = {**cfg.get("train", {}), "dataset": cfg["dataset"], "subject": subject, "seed": seed,
-               "ablation": abl, "protocols": cfg.get("protocols", ["P2"])}
+    names = list(cfg.get("ablations") or []) + list(cfg.get("baselines") or [])
+    variants = cfg.get("variants") or [{"name": ""}]          # P1 knob grids: train overrides per variant
+    for subject, seed, abl, var in itertools.product(subjects, cfg["seeds"], names, variants):
+        over = {k: v for k, v in var.items() if k != "name"}
+        train = {**cfg.get("train", {}), **over}
+        if "snn" in over:                                       # merge snn knobs instead of replacing
+            train["snn"] = {**cfg.get("train", {}).get("snn", {}), **over["snn"]}
+        job = {**train, "dataset": cfg["dataset"], "subject": subject, "seed": seed, "ablation": abl,
+               "protocols": cfg.get("protocols", ["P2"])}
+        if var.get("name"):
+            job["variant"] = var["name"]
         if abl in cfg.get("p3_ablations", []):
             job["protocols"] = sorted(set(job["protocols"]) | {"P3"})
         yield job
 
 
 def job_key(row_or_job, h):
-    return (row_or_job["dataset"], int(row_or_job["subject"]), int(row_or_job["seed"]), row_or_job["ablation"], h)
+    return (row_or_job["dataset"], int(row_or_job["subject"]), int(row_or_job["seed"]), row_or_job["ablation"],
+            row_or_job.get("variant", "") or "", h)
 
 
 def done_keys(path):
+    """Keys of jobs that finished (status ok or skipped). Failed jobs are retried on the next run."""
     keys = set()
     if os.path.exists(path):
         with open(path) as f:
             for line in f:
                 if line.strip():
                     r = json.loads(line)
-                    keys.add(job_key(r, r["config_hash"]))
+                    if r.get("status", "ok") != "failed":
+                        keys.add(job_key(r, r["config_hash"]))
     return keys
 
 
@@ -66,6 +77,7 @@ def main():
     if a.to_csv:
         return to_csv(out)
     from sdm.train import run, config_hash, DEFAULTS
+    from sdm.baselines import run as run_baseline
     import numpy, torch
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     i, n = map(int, a.shard.split("/"))
@@ -82,17 +94,19 @@ def main():
     for j in todo:
         t0 = time.time()
         try:
-            rows = run(j)
-        except Exception:
+            rows = (run_baseline if j["ablation"].startswith("C") else run)(j)
+        except Exception as e:
             traceback.print_exc()
             print(f"FAILED {j['subject']} {j['seed']} {j['ablation']}", file=sys.stderr)
-            continue
+            rows = [dict(dataset=j["dataset"], subject=j["subject"], seed=j["seed"], ablation=j["ablation"],
+                         variant=j.get("variant", ""), protocol=",".join(j["protocols"]), status="failed", error=f"{type(e).__name__}: {e}"[:500],
+                         config_hash=config_hash({**DEFAULTS, **j}))]
         with open(out, "a") as f:                       # one append per finished job (atomic enough)
             for r in rows:
                 f.write(json.dumps({**r, **meta, "job_runtime_s": round(time.time() - t0, 2)}) + "\n")
-        p2 = [r for r in rows if r["protocol"] == "P2"]
-        print(f"done s{j['subject']} seed{j['seed']} {j['ablation']}: "
-              + (f"P2 acc {p2[0]['acc']:.3f}" if p2 else "") + f" ({time.time() - t0:.0f}s)", flush=True)
+        p = [r for r in rows if r.get("protocol") in ("P1", "P2") and "acc" in r]
+        print(f"{rows[0].get('status', 'ok')} s{j['subject']} seed{j['seed']} {j['ablation']} {j.get('variant', '')}: "
+              + (f"{p[0]['protocol']} acc {p[0]['acc']:.3f}" if p else "") + f" ({time.time() - t0:.0f}s)", flush=True)
 
 
 if __name__ == "__main__":

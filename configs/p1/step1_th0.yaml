@@ -1,0 +1,24 @@
+# P1 SNN tuning, step 1/4: threshold theta_0 (manuscript 1.0).
+# Protocol P1 = stratified 5-fold CV INSIDE SESSION 1 ONLY (session 2 is never evaluated).
+# Subjects 1-3, seed 0, A0 only. Run, then:  python scripts/p1_report.py results/p1_step1_th0.jsonl
+# Stop as soon as p1_report.py says a step is ELIGIBLE (no need to run later steps); record the choice.
+name: p1_step1_th0
+dataset: bciciv2a
+subjects: [1, 2, 3]
+seeds: [0]
+ablations: [A0_flag]
+protocols: [P1]
+out: results/p1_step1_th0.jsonl
+variants:
+  - {name: th0_1, snn: {th0: 1.0}}
+  - {name: th0_0.7, snn: {th0: 0.7}}
+  - {name: th0_0.5, snn: {th0: 0.5}}
+  - {name: th0_0.3, snn: {th0: 0.3}}
+train:
+  entangler: cz
+  snn: {}
+  epochs: 100
+  patience: 20
+  bs: 32
+  decim: 2
+  cache_dir: cache
