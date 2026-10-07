@@ -31,9 +31,10 @@ Rule after sign-off: these do not change because of downstream accuracy, only if
      - The manuscript's "near-identity initialization" is accurate for the rotations but not for the whole circuit. Suggested wording: *"Trainable single-qubit rotations are initialized near the identity; the entangling topology is fixed and selected during the development protocol."*
    - **Option added:** `entangler: cz`. It is diagonal in the computational basis, so with all angles at 0, p(left) = (1 + ⟨Z₁⟩)/2 exactly (tested). Lemmas 1–3 hold for any unitary entangler.
    - **Proposal:**
-     - Choose the entangler in P1 (session 1 of subjects 1–3) and freeze it before the primary experiments. Slight preference for CZ for the reasons above, but the full model favored CNOT on the one synthetic seed, so let P1 decide.
-     - Report the other entangler as a predefined sensitivity analysis on a subset.
-     - Default remains `cnot` (manuscript) until the PI decides.
+     - Use the CZ ring as the primary entangler. It is chosen a priori, before any real-data result, because it keeps the neuro-structured readout populations intact at initialization, and it avoids using P1 accuracy to select the architecture.
+     - Keep the manuscript's CNOT ring as a predefined sensitivity analysis: A0/A1/A2/A6, 9 subjects × 3 seeds (`configs/bciciv2a_entangler_sensitivity.yaml`).
+     - Do not change the primary entangler because of downstream accuracy. The synthetic table above is a smoke test and played no part in this choice.
+     - The library default stays `cnot` (= manuscript); the real-data configs set `cz`.
 
 2. **Re-centering only ρ_osc.** ρ_spk changes with every SNN update, so a differentiable session-level Karcher mean for it would be expensive and fragile. Implemented: re-center ρ_osc only; ρ_spk is not re-centered. Suggested Methods wording: *"Riemannian session re-centering is applied to the precomputed oscillatory state. The learned spiking branch is not explicitly re-centered because its state evolves jointly with the encoder during optimisation; session adaptation of this branch is handled through the learned representation and the few-shot readout adapter."* List it as a limitation. Do not justify it by trace normalization, which does not remove session shift.
 
@@ -42,7 +43,7 @@ Rule after sign-off: these do not change because of downstream accuracy, only if
    - adaptation pool `k_max = 20` per class, nested k-shot sets
    - P3 test (the rest)
 
-   P2 is evaluated on every non-calibration trial, the same trials for all ablations, so results are paired. BCI IV-2a: 288 → 48 cal / 240 P2-test (80 adapt + 160 P3-test). OpenBMI: 200 → 48 / 152 (40 + 112). Please confirm n_cal and k_max. **OpenBMI:** 48 calibration trials is 24% of its 200-trial target session versus 17% for BCI IV-2a. Keep 48 for both, or scale by fraction (e.g. 32–40 for OpenBMI)? Strictly, "P2 without re-centering" could use all 288 trials; we evaluate it on 240 so that every comparison is paired.
+   P2 is evaluated on every non-calibration trial, the same trials for all ablations, so results are paired. BCI IV-2a: 288 → 48 cal / 240 P2-test (80 adapt + 160 P3-test). OpenBMI: 200 → 32 calibration (16 per class) / 168 P2-test, of which 40 form the adaptation pool (20 per class) and 128 the P3 test. Calibration is about 1/6 of the target session for both datasets. Strictly, "P2 without re-centering" could use all 288 trials; we evaluate it on 240 so that every comparison is paired.
 
 4. **A8 random fixed circuit.** Implemented reservoir-style: the circuit angles are drawn uniformly at random and frozen, all 6 qubits are measured, and a trained linear head maps the 64 basis probabilities to K logits (64K + K parameters). Confirm this matches what you meant by "readout trained". If so, name it in the manuscript as *"frozen random quantum feature map + trained linear readout"*, not just "random fixed circuit".
 
@@ -53,12 +54,13 @@ Rule after sign-off: these do not change because of downstream accuracy, only if
 7. **The SNN runs ~150x below its target firing rate. Week-3 gate issue, not fixed here.** Diagnostics now report silent-trial fraction and spike rate on the source and target sessions:
    - With N = 32 on synthetic data, the population fires at ≈3.4×10⁻⁴ spikes/neuron/step after 1, 3, 6 and 12 epochs, against the r* = 5% target in Eq. (27). The firing-rate regularizer does not lift it: membrane potentials sit far below threshold, where the SuperSpike surrogate gradient is ≈1/(1+10)² ≈ 0.008.
    - In the 2-epoch, N = 8 smoke run, 100% of trials were silent, so "A0" there was effectively oscillatory-only plus ρ_spk = I/d.
-   - On real data, check `src_silent_trial_fraction` and `spike_rate_mean` in the timing run. Candidate P1 knobs:
-     - W_in initialization gain
-     - lower ϑ₀
-     - wider surrogate (smaller κ_s)
-     - larger λ_r
-     - the plan's warm start from a rate-coded readout
+   - On real data, check `src_silent_trial_fraction` and `spike_rate_mean` in the timing run. Tune in P1 (session 1, subjects 1–3), **one knob at a time, in this order**:
+     1. lower ϑ₀ (`snn: {th0: ...}`)
+     2. W_in initialization gain (`snn: {win_gain: ...}`)
+     3. wider surrogate, i.e. smaller κ_s (`snn: {k_surr: ...}`)
+     4. larger λ_r (`lam_r`)
+     5. the plan's rate-coded warm start, only if 1–4 are not enough (not implemented)
+   - Select a configuration that is clearly active but still sparse; it does not have to hit exactly 5%. All four knobs are config keys; their defaults equal the manuscript values (ϑ₀ = 1, gain 1, κ_s = 10, λ_r = 1).
    - This matters for the paper: if the SNN barely fires, H3 and the energy figures describe a nearly silent encoder.
 
 ## Bug fixed (keep; log how often it triggers via `silent_trial_fraction`)

@@ -25,9 +25,12 @@ class ALIFPopulation(nn.Module):
     Input  s: (M, T, 2) ON/OFF spikes, M = batch * 32.
     Output r: (M, T) leaky spiking trace (Eq. trace); rates: (M, N) mean firing rate per neuron."""
 
-    def __init__(self, n_in=2, N=32, dt=1 / 250, lam=0.9, k_surr=10.0, th0=1.0, beta_a=1.8):
+    def __init__(self, n_in=2, N=32, dt=1 / 250, lam=0.9, k_surr=10.0, th0=1.0, beta_a=1.8, win_gain=1.0):
         super().__init__()
         self.Win = nn.Linear(n_in, N)
+        if win_gain != 1.0:                                           # P1 knob: input drive at init
+            with torch.no_grad():
+                self.Win.weight.mul_(win_gain); self.Win.bias.mul_(win_gain)
         self.Wrec = nn.Linear(N, N, bias=False)
         nn.init.orthogonal_(self.Wrec.weight, gain=0.5)
         # heterogeneous, trainable time constants (log-parameterized to stay positive)

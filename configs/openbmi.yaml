@@ -13,6 +13,7 @@ protocols: [P2]
 p3_ablations: [A0_flag, A9_recenter_diag, A10_recenter_full]   # source = no adaptation / re-centering only
 train:
   entangler: cz
+  snn: {}             # P1 knobs, one at a time: th0, win_gain, k_surr (then lam_r); {} = manuscript values
   epochs: 300
   patience: 30
   bs: 32

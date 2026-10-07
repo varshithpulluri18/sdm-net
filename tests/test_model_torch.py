@@ -84,6 +84,18 @@ def test_cz_entangler_preserves_register_readout_at_identity():
         assert torch.allclose(p[:, 0], (1 + z1) / 2, atol=1e-5) == should_match, ent
 
 
+def test_snn_knobs_default_to_manuscript_and_raise_activity():
+    from sdm.snn import ALIFPopulation
+    d = ALIFPopulation()
+    assert (d.th0, d.k, d.beta_a) == (1.0, 10.0, 1.8)
+    torch.manual_seed(0); a = SDMNet(); torch.manual_seed(0)
+    b = SDMNet(snn_kw=dict(th0=0.3, win_gain=3.0))
+    x = inputs()
+    with torch.no_grad():
+        ra = a(**x)[2].mean(); rb = b(**x)[2].mean()
+    assert rb > ra
+
+
 def test_states_are_density_matrices():
     for st in ("flag", "osc", "spk"):
         m = SDMNet(state_mode=st, z_mode="spike")

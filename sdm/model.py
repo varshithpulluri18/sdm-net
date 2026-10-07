@@ -36,14 +36,14 @@ def spiking_density(r, eps=1e-3, floor=1e-12):
 class SDMNet(nn.Module):
     def __init__(self, state_mode="flag", z_mode="spike", n_classes=4, readout=None, N=32, L=3,
                  real_only=False, reupload=True, shuffle_register=False, random_fixed=False,
-                 seed=0, dt=1 / 250, entangler="cnot"):
+                 seed=0, dt=1 / 250, entangler="cnot", snn_kw=None):
         super().__init__()
         assert state_mode in ("flag", "osc", "spk") and z_mode in ("spike", "env", "none")
         readout = tuple(readout) if readout is not None else {4: (1, 2), 2: (1,)}[n_classes]
         assert 2 ** len(readout) == n_classes, (readout, n_classes)
         self.state_mode, self.z_mode, self.real_only = state_mode, z_mode, real_only
         self.uses_snn = state_mode in ("flag", "spk") or z_mode == "spike"
-        self.snn = ALIFPopulation(N=N, dt=dt) if self.uses_snn else None
+        self.snn = ALIFPopulation(N=N, dt=dt, **(snn_kw or {})) if self.uses_snn else None
         self.circ = SDMCircuit(n=6, L=L, m=4, readout=readout, reupload=reupload,
                                random_fixed=random_fixed, seed=seed, entangler=entangler)
         self.omega = nn.Parameter(torch.zeros(())) if state_mode == "flag" else None

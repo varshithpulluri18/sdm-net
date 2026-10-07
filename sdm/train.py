@@ -27,7 +27,7 @@ D_STREAMS = 32
 
 DEFAULTS = dict(dataset="bciciv2a", subject=1, seed=0, ablation="A0_flag", epochs=300, bs=32,
                 patience=30, lr_snn=1e-3, lr_q=1e-2, lam_r=1.0, r_target=0.05, lam2=1e-4, kappa=0.5,
-                decim=1, N=32, L=3, entangler="cnot", n_cal=48, k_max=20, protocols=["P2"], ks=[1, 2, 5, 10, 20],
+                decim=1, N=32, L=3, entangler="cnot", snn={}, n_cal=48, k_max=20, protocols=["P2"], ks=[1, 2, 5, 10, 20],
                 p3_methods=["source", "quantum_adapter", "full_finetune"], adapt_steps=100,
                 trial_s=None, cache_dir="cache", save_dir=None, device=None)
 
@@ -180,7 +180,7 @@ def run(cfg=None, **kw):
     tgt = tensors(R_tgt, D["S_tgt"], std.transform(D["zenv_tgt"]))
     y_src, y_tgt = D["y_src"], D["y_tgt"]
 
-    model = SDMNet(n_classes=K, readout=spec.readout, N=cfg["N"], L=cfg["L"], seed=cfg["seed"], entangler=cfg["entangler"],
+    model = SDMNet(n_classes=K, readout=spec.readout, N=cfg["N"], L=cfg["L"], seed=cfg["seed"], entangler=cfg["entangler"], snn_kw=cfg["snn"],
                    dt=float(D["dt"]), **abl["model"]).to(device)
     best_val, ep_run = train_model(model, src, y_src, cfg, device)
     train_s = time.time() - t0

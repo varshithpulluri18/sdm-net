@@ -12,6 +12,7 @@ protocols: [P2]
 out: results/timing_s1.jsonl
 train:
   entangler: cz
+  snn: {}             # P1 knobs, one at a time: th0, win_gain, k_surr (then lam_r); {} = manuscript values
   epochs: 20
   patience: 5
   decim: 2
