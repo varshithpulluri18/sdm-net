@@ -1,0 +1,81 @@
+"""qsim.py - exact, batched, differentiable density-matrix simulator in PyTorch (Section 5.7).
+The einsum strings are identical to tests/test_core_numpy.py, where they are checked against dense
+Kronecker products, so this file inherits that verification."""
+import math
+import torch
+import torch.nn as nn
+
+CDT = torch.complex64
+
+
+def ry(t):
+    c, s = torch.cos(t / 2).to(CDT), torch.sin(t / 2).to(CDT)
+    return torch.stack([torch.stack([c, -s], -1), torch.stack([s, c], -1)], -2)
+
+
+def rz(t):
+    e = torch.exp(-0.5j * t.to(CDT)); z = torch.zeros_like(e)
+    return torch.stack([torch.stack([e, z], -1), torch.stack([z, e.conj()], -1)], -2)
+
+
+def rx(t):
+    c, s = torch.cos(t / 2).to(CDT), (-1j) * torch.sin(t / 2).to(CDT)
+    return torch.stack([torch.stack([c, s], -1), torch.stack([s, c], -1)], -2)
+
+
+def apply_1q(rho, U, q, n):
+    """rho -> U_q rho U_q^dagger. rho: (B, D, D), U: (B, 2, 2), qubit q (0 = most significant)."""
+    B, a, c = rho.shape[0], 2 ** q, 2 ** (n - q - 1)
+    r = rho.reshape(B, a, 2, c, a, 2, c)
+    r = torch.einsum('bij,bajcdke->baicdke', U, r)
+    r = torch.einsum('baicdke,blk->baicdle', r, U.conj())
+    return r.reshape(B, 2 ** n, 2 ** n)
+
+
+def cnot_perm(ctrl, tgt, n):
+    idx = torch.arange(2 ** n)
+    shifts = (n - 1 - torch.arange(n))
+    bits = (idx[:, None] >> shifts) & 1
+    nb = bits.clone(); nb[bits[:, ctrl] == 1, tgt] ^= 1
+    return (nb * (1 << shifts)).sum(1)
+
+
+def ring_perm(n):
+    """Composite permutation of CNOT(0,1), CNOT(1,2), ..., CNOT(n-1,0), applied in that order."""
+    perm = torch.arange(2 ** n)
+    for q in range(n):
+        perm = cnot_perm(q, (q + 1) % n, n)[perm]
+    return perm
+
+
+def probs(rho, readout, n):
+    """Computational-basis probabilities of the readout qubits (Eq. readout)."""
+    p = torch.diagonal(rho, dim1=1, dim2=2).real.reshape([rho.shape[0]] + [2] * n)
+    other = [1 + q for q in range(n) if q not in readout]
+    return p.sum(dim=other).reshape(rho.shape[0], -1)
+
+
+class SDMCircuit(nn.Module):
+    """U(theta, z) = prod_l [ E * (x)_q RY(theta_lq1) RZ(theta_lq2) * (x)_q RX(w_lq . z + c_lq) ]  (Eq. circuit).
+    reupload=False gives the isospectral control of Lemma 2 (z is ignored)."""
+
+    def __init__(self, n=6, L=3, m=4, readout=(1, 2), reupload=True):
+        super().__init__()
+        self.n, self.L, self.readout, self.reupload = n, L, tuple(readout), reupload
+        self.theta = nn.Parameter(0.01 * torch.randn(L, n, 2))     # near-identity initialization
+        self.W = nn.Parameter(0.1 * torch.randn(L, n, m))
+        self.c = nn.Parameter(torch.zeros(L, n))
+        self.log_tau = nn.Parameter(torch.tensor(math.log(10.0)))
+        self.register_buffer("inv", torch.argsort(ring_perm(n)))
+        self.K = 2 ** len(self.readout)
+
+    def forward(self, rho, z):
+        B = rho.shape[0]
+        for l in range(self.L):
+            ang = z @ self.W[l].T + self.c[l] if self.reupload else self.c[l].expand(B, -1)
+            for q in range(self.n):
+                U = ry(self.theta[l, q, 0].expand(B)) @ rz(self.theta[l, q, 1].expand(B)) @ rx(ang[:, q])
+                rho = apply_1q(rho, U, q, self.n)
+            rho = rho[:, self.inv][:, :, self.inv]                      # CNOT ring E
+        p = probs(rho, self.readout, self.n)
+        return torch.exp(self.log_tau) * (p - 1.0 / self.K), p

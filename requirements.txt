@@ -1,0 +1,14 @@
+# Pin exact versions in week 1 and record them in the manuscript's code-availability statement.
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+torch>=2.2
+mne>=1.6
+moabb>=1.1
+pyriemann>=0.6
+braindecode>=0.8
+cvxpy>=1.4
+pennylane>=0.36
+scikit-posthocs>=0.9
+matplotlib>=3.8
+pandas>=2.1
