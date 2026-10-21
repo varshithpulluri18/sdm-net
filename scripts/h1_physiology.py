@@ -89,7 +89,7 @@ def main():
     n_sign = int((Hd.Z1_left_all > Hd.Z1_right_all).sum())
     sign_p = stats.binomtest(n_sign, n, 0.5, alternative="greater").pvalue
     txt = (f"H1 on {a.dataset}: correct sign with p<0.05 in {n_ok}/{n} subjects; correct sign in {n_sign}/{n} "
-           f"(group sign test p = {sign_p:.3g}). Pre-registered criterion (BCI IV-2a): >= 7/9 -> "
+           f"(group sign test p = {sign_p:.3g}). Pre-registered criterion (BCI IV-2a): >= 7/9 -> " +
            (("MET" if n_ok >= 7 else "NOT MET") if a.dataset == "bciciv2a" else "n/a for this dataset") + ".")
     open(f"{out}/h1_summary.txt", "w").write(txt + "\n"); print(txt)
     try:
