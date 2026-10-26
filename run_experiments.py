@@ -27,9 +27,11 @@ def expand(cfg):
     variants = cfg.get("variants") or [{"name": ""}]          # P1 knob grids: train overrides per variant
     for subject, seed, abl, var in itertools.product(subjects, cfg["seeds"], names, variants):
         over = {k: v for k, v in var.items() if k != "name"}
-        train = {**cfg.get("train", {}), **over}
+        base = dict(cfg.get("train") or {})
+        base["snn"] = base.get("snn") or {}                     # a blank `snn:` line (YAML null) means {}
+        train = {**base, **over}
         if "snn" in over:                                       # merge snn knobs instead of replacing
-            train["snn"] = {**cfg.get("train", {}).get("snn", {}), **over["snn"]}
+            train["snn"] = {**base["snn"], **(over["snn"] or {})}
         job = {**train, "dataset": cfg["dataset"], "subject": subject, "seed": seed, "ablation": abl,
                "protocols": cfg.get("protocols", ["P2"])}
         if var.get("name"):

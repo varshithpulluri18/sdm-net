@@ -4,6 +4,9 @@
 #SBATCH --job-name=sdmnet
 #SBATCH --array=0-19
 #SBATCH --gres=gpu:1
+# torch 2.14.1+cu130 has no V100 (sm_70) kernels: request H100s / exclude V100 nodes, e.g. one of:
+##SBATCH --constraint=H100
+##SBATCH --exclude=<v100-node-list>
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=24:00:00

@@ -122,3 +122,10 @@ Python 3.13, numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, torch 2.14.1, pyyaml
 - **C9 — matched classical few-shot adapter** (`classical_adapter` in P3, `sdm/adapt.py`): the frozen source model plus a low-rank residual map on [logits, z], with ≤ 19 parameters (17 for K = 4, 19 for K = 2). It starts exactly at the source model and uses the quantum adapter's optimiser, steps, lr and L2-SP. `summarize.py` writes `adapter_comparison.csv` (quantum vs classical per k, Wilcoxon, Holm) and draws it in `fig_fewshot.pdf`.
 - **Scope closed — removed from the paper or moved to future work, not implemented:** zero-noise extrapolation, QPU runs, cross-subject P4, PhysioNet, intracortical data, neuromorphic-chip energy measurements.
 - From this tag on, `sdm/`, `configs/` (except the P1-chosen SNN knobs) and `scripts/` do not change except for technical failures. Low accuracy is a result, not a reason to redesign.
+
+## v1.1 technical fixes (26 Oct, after the runner's Steps 0–5). No change to models, splits, statistics or results.
+
+- `scripts/h1_physiology.py`: missing `+` in the H1 summary string. This crashed at the very end after all CSVs were written. Same fix as the runner's commit 93eb2a7; it only affects the printed text. Root cause: the line was edited after the last rehearsal run.
+- `run_experiments.py`: a blank `snn:` line (YAML null) in a config is now treated as `{}` instead of crashing with `'NoneType' object is not a mapping`.
+- New `tests/test_scripts.py` runs every analysis script end to end on synthetic data, for 2- and 4-class datasets and with a blank `snn:`. It fails on the old h1 script.
+- RUN_INSTRUCTIONS / `slurm_array.sh`: the CUDA 13 torch build has no V100 kernels, so use H100s only; record the GPU via `env_report.sh` inside a GPU job.

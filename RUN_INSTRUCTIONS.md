@@ -19,6 +19,8 @@ Target dates come from the research plan. Results freeze on **13 Nov**; submissi
 
 ## Step 0 — Environment (cluster, one GPU)
 
+**GPU type:** the pinned `torch==2.14.1+cu130` is a CUDA 13 build, which has no kernels for Volta (V100, compute capability 7.0) and fails with `no kernel image is available`. Run every job on H100 nodes (as done so far) and exclude V100 nodes in SLURM (`scripts/slurm_array.sh` has a line for this). Keep **one GPU type for all runs** of the paper, and run `scripts/env_report.sh` **inside a GPU job** so the GPU model is recorded.
+
 ```bash
 git clone <repo> sdm-net && cd sdm-net        # or unzip sdm-net_handoff.zip
 python -m venv .venv && source .venv/bin/activate      # Python 3.11–3.13
@@ -38,6 +40,7 @@ python tests/synthetic_demo.py           # must show "Helstrom P1*": 0.7816
 python tests/test_protocol_numpy.py      # ALL PROTOCOL CHECKS PASSED
 python tests/test_model_torch.py         # ALL MODEL CHECKS PASSED
 python tests/test_qiskit_parity.py       # Qiskit parity (32 configurations): OK
+python tests/test_scripts.py             # every analysis script end to end: OK
 python run_experiments.py configs/smoke_study.yaml          # synthetic rehearsal of the whole chain, ~3 min
 python scripts/summarize.py --dataset synthetic results/smoke_study.jsonl
 ```
