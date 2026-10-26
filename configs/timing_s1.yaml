@@ -12,7 +12,7 @@ protocols: [P2]
 out: results/timing_s1.jsonl
 train:
   entangler: cz
-  snn: {}             # P1 knobs, one at a time: th0, win_gain, k_surr (then lam_r); {} = manuscript values
+  snn: {th0: 0.5}     # FROZEN by P1 step 1 (pre-specified rule; results/p1_report_step1_th0.txt, 20 Oct)
   epochs: 20
   patience: 5
   decim: 2

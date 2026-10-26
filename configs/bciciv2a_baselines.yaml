@@ -9,7 +9,7 @@ baselines: [C1_linear_osc, C1_linear_flag, C2_mlp_matched, C3_hs_svm, C3_bures_s
             C5_mdm, C5_mdm_rc, C6_fbcsp_lda, C7_eegnet, C7_shallow, C7_conformer, C8_snn_linear]
 train:
   entangler: cz
-  snn: {}             # MUST equal the frozen P1 values in configs/bciciv2a.yaml (C8 uses the same encoder)
+  snn: {th0: 0.5}     # FROZEN by P1 step 1 (pre-specified rule; results/p1_report_step1_th0.txt, 20 Oct)
   epochs: 300
   patience: 30
   bs: 32

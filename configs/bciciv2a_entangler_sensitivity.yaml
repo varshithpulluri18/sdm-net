@@ -8,6 +8,7 @@ ablations: [A0_flag, A1_osc_strict, A2_osc_envz, A6_no_reupload]
 protocols: [P2]
 train:
   entangler: cnot
+  snn: {th0: 0.5}     # FROZEN by P1 step 1 (pre-specified rule; results/p1_report_step1_th0.txt, 20 Oct)
   epochs: 300
   patience: 30
   bs: 32

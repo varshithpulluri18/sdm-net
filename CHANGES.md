@@ -129,3 +129,9 @@ Python 3.13, numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, torch 2.14.1, pyyaml
 - `run_experiments.py`: a blank `snn:` line (YAML null) in a config is now treated as `{}` instead of crashing with `'NoneType' object is not a mapping`.
 - New `tests/test_scripts.py` runs every analysis script end to end on synthetic data, for 2- and 4-class datasets and with a blank `snn:`. It fails on the old h1 script.
 - RUN_INSTRUCTIONS / `slurm_array.sh`: the CUDA 13 torch build has no V100 kernels, so use H100s only; record the GPU via `env_report.sh` inside a GPU job.
+
+## P1 freeze (applied after Srikar's approval)
+
+- `snn: {th0: 0.5}` in all six real-data configs, chosen by the pre-specified P1 rule at step 1. Medians over subjects 1–3: firing 1.75%, 0% silent trials, P1 CV accuracy 0.344. Steps 2–4 were not needed.
+- ϑ₀ = 0.7 had a higher median P1 accuracy (0.372) but fired below the pre-specified floor (0.45% < 0.5%), so it was not eligible. Report this in the Supplement for transparency.
+- Fix in the same commit: `configs/bciciv2a_entangler_sensitivity.yaml` had no `snn:` line and would have run with ϑ₀ = 1.0, confounding the CZ-vs-CNOT comparison. It now carries the same frozen value.
