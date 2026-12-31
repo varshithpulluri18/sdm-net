@@ -1,0 +1,3 @@
+fb55883 Addendum 4: spiking-block and circuit steps with shrinkage LDA (pre-registration, before any job)
+2c0affa Round-3 results archive (Addendum 3 runs; c1flag rerun on GPU after a CPU device error)
+4b38cef Addendum 3: third-review robustness analyses (pre-registration, before any job)
